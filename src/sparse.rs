@@ -249,7 +249,10 @@ mod tests {
 
     #[test]
     fn parses_fill_and_crc_chunks() {
-        let image = sparse(&[(0xcac2, 1, vec![1, 2, 3, 4]), (0xcac4, 0, vec![0, 0, 0, 0])], 1);
+        let image = sparse(
+            &[(0xcac2, 1, vec![1, 2, 3, 4]), (0xcac4, 0, vec![0, 0, 0, 0])],
+            1,
+        );
         let report = inspect_sparse(&mut Cursor::new(image)).expect("valid fill image");
         assert_eq!(report.fill_blocks, 1);
         assert_eq!(report.crc32_chunks, 1);
