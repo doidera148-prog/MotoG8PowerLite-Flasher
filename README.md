@@ -140,3 +140,6 @@ The desktop UI displays the eight approval gates from [docs/MEDIATEK_INTEGRATION
 
 
 The integration evidence snapshot can be exported from the GUI as a versioned JSON file. It contains only the static gate statuses, their documented basis, limitations, generation timestamp, and privacy declarations. It deliberately excludes device identifiers, local paths, credentials, tokens, and firmware contents. The export is not a vendor authorization or live device attestation.
+
+
+The evidence JSON schema is covered by Node's built-in test runner (`npm test`). The desktop CI runs these privacy/fail-closed checks on both Linux and Windows before building the frontend.
