@@ -6,6 +6,7 @@
 use std::io::{self, Read};
 
 pub mod firmware;
+pub mod flashfile;
 use std::process::{Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::Duration;
