@@ -140,7 +140,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let verification = verify_zip_payload(path).map_err(|error| {
             io::Error::other(format!("firmware payload verification failed: {error:?}"))
         })?;
-        println!("Payload entries verified: {}", verification.verified_entries);
+        println!(
+            "Payload entries verified: {}",
+            verification.verified_entries
+        );
         println!(
             "Expanded payload bytes verified: {}",
             verification.verified_uncompressed_bytes
