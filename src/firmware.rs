@@ -425,7 +425,9 @@ pub fn inspect_xt2055_sparse_entries(
         }
 
         if !entry.is_dir() {
-            if let Some(selected_index) = selected_names.iter().position(|candidate| *candidate == name)
+            if let Some(selected_index) = selected_names
+                .iter()
+                .position(|candidate| *candidate == name)
             {
                 selected_indices[selected_index] = Some(index);
             }
