@@ -211,3 +211,6 @@ Current decision:
 - Do not select BROM/Preloader solely from the MT6765 chipset or USB enumeration.
 
 No write-capable transport is enabled. The firmware package's `fastboot signature signature_frp` branch remains an unverified package-specific behavior, not an authorization implementation we can safely reproduce without authoritative semantics and device-specific validation.
+
+
+The package's `signature_frp` file is now surfaced by the read-only firmware inspector. AOSP Fastboot source confirms a 256-byte `signature` command transport (download payload followed by raw `signature` command), which matches the inspected artifact size and the package script's command shape. This does not establish Motorola bootloader acceptance or authorization semantics. The application only inventories the file; it does not send it or flash.
