@@ -364,7 +364,7 @@ mod tests {
     fn rejects_empty_or_argument_injection_adb_serials() {
         assert_eq!(validate_adb_serial(""), Err(ToolError::InvalidDeviceSerial));
         assert_eq!(
-            validate_adb_serial("device\\nunauthorized"),
+            validate_adb_serial("device\nunauthorized"),
             Err(ToolError::InvalidDeviceSerial)
         );
         assert_eq!(
