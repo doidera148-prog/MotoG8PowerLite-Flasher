@@ -13,10 +13,14 @@ const preflightButton = document.querySelector("#inspect-preflight");
 const mediatekUsbButton = document.querySelector("#inspect-mediatek-usb");
 const mediatekUsbResult = document.querySelector("#mediatek-usb-result");
 
-function renderMediaTekUsb(devices) {
+function renderMediaTekUsb(report) {
+  const devices = report.devices ?? [];
+  const warnings = (report.warnings ?? []).map((warning) => `Aviso de enumeração: ${warning}`);
+
   if (devices.length === 0) {
-    mediatekUsbResult.textContent = "Nenhum dispositivo com VID MediaTek visível na enumeração USB atual. Isso não prova ausência de BROM; estado de energia, cabo, porta e driver podem afetar a enumeração.";
-    mediatekUsbResult.dataset.state = "idle";
+    const message = "Nenhum dispositivo com VID MediaTek visível na enumeração USB atual. Isso não prova ausência de BROM; estado de energia, cabo, porta e driver podem afetar a enumeração.";
+    mediatekUsbResult.textContent = [message, ...warnings].join("\\n");
+    mediatekUsbResult.dataset.state = warnings.length ? "warning" : "idle";
     return;
   }
 
@@ -36,7 +40,12 @@ function renderMediaTekUsb(devices) {
     list.append(term, detail);
   }
   mediatekUsbResult.replaceChildren(list);
-  mediatekUsbResult.dataset.state = "success";
+  if (warnings.length) {
+    const warningList = document.createElement("p");
+    warningList.textContent = warnings.join(" · ");
+    mediatekUsbResult.append(warningList);
+  }
+  mediatekUsbResult.dataset.state = warnings.length ? "warning" : "success";
 }
 
 mediatekUsbButton.addEventListener("click", async () => {
