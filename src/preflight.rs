@@ -5,7 +5,7 @@
 //! This module has no transport access and cannot perform device operations.
 
 use crate::firmware::FirmwareInspection;
-use crate::DeviceIdentity;
+use crate::{DeviceIdentity, FastbootIdentity};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckStatus {
@@ -302,12 +302,122 @@ pub fn evaluate_firmware_preflight(
     }
 }
 
+/// Evaluate package metadata while the handset is in bootloader Fastboot mode.
+////
+//// Fastboot exposes a product identifier and lock observation, but not the Android
+//// properties needed to establish the exact XT2055-2 hardware SKU. Therefore this
+//// report can never conclude full device compatibility from Fastboot alone.
+pub fn evaluate_fastboot_firmware_preflight(
+    identity: &FastbootIdentity,
+    firmware: &FirmwareInspection,
+) -> FirmwarePreflightReport {
+    let mut checks = Vec::new();
+
+    add_exact_check(
+        &mut checks,
+        "Fastboot product",
+        "blackjack_64",
+        identity.product.clone(),
+        "Bootloader product identifier; this is not the XT2055-2 hardware SKU.",
+    );
+
+    let scatter = firmware.scatter.as_ref();
+    add_exact_check(
+        &mut checks,
+        "Firmware Scatter platform",
+        "MT6765",
+        scatter.and_then(|report| report.manifest.platform.clone()),
+        "Compared with untrusted package metadata.",
+    );
+    add_exact_check(
+        &mut checks,
+        "Firmware Scatter project",
+        "blackjack_64",
+        scatter.and_then(|report| report.manifest.project.clone()),
+        "Board/project identifier from the package Scatter.",
+    );
+    add_exact_check(
+        &mut checks,
+        "Firmware storage",
+        "EMMC",
+        scatter.and_then(|report| report.manifest.storage.clone()),
+        "Storage declaration from untrusted Scatter metadata.",
+    );
+
+    match scatter {
+        Some(report) if !report.manifest.partitions.is_empty() => {
+            let downloadable = report.manifest.partitions.iter().filter(|item| item.download).count();
+            add_information(
+                &mut checks,
+                "Downloadable Scatter entries",
+                "At least one inventory entry",
+                Some(downloadable.to_string()),
+                CheckStatus::Information,
+                "Inventory only; is_download is never interpreted as a write instruction.",
+            );
+            let missing = report.missing_files.len();
+            add_information(
+                &mut checks,
+                "Scatter image references",
+                "All referenced downloadable images present",
+                Some(format!("{} present, {missing} missing", report.present_files.len())),
+                if missing == 0 { CheckStatus::Match } else { CheckStatus::Mismatch },
+                "Archive filename presence only; image authenticity and partition suitability are not verified.",
+            );
+        }
+        Some(_) => add_information(
+            &mut checks,
+            "Scatter inventory",
+            "Non-empty partition inventory",
+            Some("empty".to_owned()),
+            CheckStatus::Mismatch,
+            "The parsed Scatter contains no partitions.",
+        ),
+        None => add_information(
+            &mut checks,
+            "Scatter inventory",
+            "A unique, parseable Scatter manifest",
+            None,
+            CheckStatus::Unknown,
+            "No usable Scatter report is available.",
+        ),
+    }
+
+    let lock_status = match identity.unlocked.as_deref() {
+        Some("no" | "false" | "0") => CheckStatus::Information,
+        Some("yes" | "true" | "1") => CheckStatus::Warning,
+        _ => CheckStatus::Unknown,
+    };
+    add_information(
+        &mut checks,
+        "Bootloader unlock observation",
+        "Informational only; no write authorization inferred",
+        identity.unlocked.clone(),
+        lock_status,
+        "Fastboot lock state is not proof of Motorola authorization or package acceptance.",
+    );
+
+    let has_mismatch = checks.iter().any(|check| check.status == CheckStatus::Mismatch);
+    let disposition = if has_mismatch {
+        PreflightDisposition::Mismatch
+    } else {
+        // Even a product/Scatter match cannot prove the exact hardware SKU in bootloader mode.
+        PreflightDisposition::Incomplete
+    };
+
+    FirmwarePreflightReport {
+        disposition,
+        checks,
+        write_operations_enabled: false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
+    use super::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
     use crate::firmware::{FirmwareEntry, FirmwareInspection, ScatterArchiveReport};
     use crate::scatter::{ScatterManifest, ScatterPartition};
-    use crate::{DeviceIdentity, PropertyObservation};
+    use crate::{DeviceIdentity, FastbootIdentity, PropertyObservation};
 
     fn identity() -> DeviceIdentity {
         DeviceIdentity {
@@ -376,6 +486,33 @@ mod tests {
                 missing_files: Vec::new(),
             }),
         }
+    }
+
+    #[test]
+    fn fastboot_product_match_remains_incomplete_without_hardware_sku() {
+        let identity = FastbootIdentity {
+            product: Some("blackjack_64".to_owned()),
+            unlocked: Some("no".to_owned()),
+        };
+        let report = evaluate_fastboot_firmware_preflight(&identity, &firmware());
+
+        assert_eq!(report.disposition, PreflightDisposition::Incomplete);
+        assert!(!report.write_operations_enabled);
+        assert!(report.checks.iter().any(|check| {
+            check.name == "Fastboot product" && check.status == CheckStatus::Match
+        }));
+    }
+
+    #[test]
+    fn fastboot_product_mismatch_fails_closed() {
+        let identity = FastbootIdentity {
+            product: Some("another_board".to_owned()),
+            unlocked: Some("no".to_owned()),
+        };
+        let report = evaluate_fastboot_firmware_preflight(&identity, &firmware());
+
+        assert_eq!(report.disposition, PreflightDisposition::Mismatch);
+        assert!(!report.write_operations_enabled);
     }
 
     #[test]
