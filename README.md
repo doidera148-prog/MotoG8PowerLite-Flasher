@@ -28,7 +28,7 @@ Until these requirements are backed by reliable device-specific documentation an
 - CI tests must use mocks/fixtures and must never write to a physical device.
 - Firmware binaries and proprietary images must not be committed to this repository.
 
-See [Safety policy](docs/SAFETY.md), [Architecture](docs/ARCHITECTURE.md), and [Motorola official recovery boundary](docs/MOTOROLA_OFFICIAL_FLOW.md).
+See [Safety policy](docs/SAFETY.md), [Architecture](docs/ARCHITECTURE.md), and [Motorola official recovery boundary](docs/MOTOROLA_OFFICIAL_FLOW.md). The active MediaTek integration requirements and current NOT APPROVED decision are tracked in [MediaTek integration approval gate](docs/MEDIATEK_INTEGRATION_GATE.md).
 
 ## Planned architecture
 
