@@ -132,3 +132,8 @@ The GUI can retain up to 10 manually requested MediaTek USB observation summarie
 
 
 The passive MediaTek observer exposes three explicit snapshot states: `not_detected` (enumeration completed without a visible MediaTek VID), `devices_observed` (at least one MediaTek descriptor was readable, even if another read warned), and `inconclusive` (no MediaTek device was confirmed because descriptor enumeration had failures). These are observations only, not proof of hardware absence or BROM authentication.
+
+
+### Local MediaTek integration evidence report
+
+The desktop UI displays the eight approval gates from [docs/MEDIATEK_INTEGRATION_GATE.md](docs/MEDIATEK_INTEGRATION_GATE.md) as a local, static evidence snapshot. Each item is labeled partial, pending, or blocked with its current documented basis. This is not an online Motorola check, device attestation, DA validation, or authorization. The decision remains **NOT APPROVED** for active transport; no BROM handshake, DA transfer, authentication exchange, memory access, or write operation is enabled.
