@@ -374,28 +374,13 @@ pub struct DeviceIdentity {
     pub properties: Vec<PropertyObservation>,
 }
 
+// Minimum properties consumed by the read-only firmware preflight.
+// Keep this allowlist narrow: no build fingerprints, radio data, or unrelated metadata.
 const IDENTITY_PROPERTIES: &[&str] = &[
-    "ro.product.model",
     "ro.product.device",
     "ro.product.manufacturer",
-    "ro.product.name",
-    "ro.product.vendor.model",
-    "ro.product.vendor.device",
-    "ro.product.board",
     "ro.board.platform",
     "ro.boot.hardware.sku",
-    "ro.boot.product.hardware.sku",
-    "ro.build.fingerprint",
-    "ro.build.version.full",
-    "ro.product.sw.internal.version",
-    "ro.versions.internal_sw_ver",
-    "gsm.version.baseband",
-    "ro.vendor.mtk_md1_support",
-    "vendor.mtk.md1.status",
-    "persist.radio.multisim.config",
-    "ro.build.version.release",
-    "ro.build.version.security_patch",
-    "ro.bootloader",
     "ro.boot.flash.locked",
     "ro.boot.vbmeta.device_state",
 ];
@@ -488,14 +473,18 @@ mod tests {
             identity_command_args("TEST-SERIAL", "ro.product.model"),
             ["-s", "TEST-SERIAL", "shell", "getprop", "ro.product.model"]
         );
-        assert!(IDENTITY_PROPERTIES.contains(&"ro.product.model"));
-        assert!(IDENTITY_PROPERTIES.contains(&"ro.build.version.full"));
-        assert!(IDENTITY_PROPERTIES.contains(&"gsm.version.baseband"));
-        assert!(IDENTITY_PROPERTIES.contains(&"ro.vendor.mtk_md1_support"));
-        assert!(!IDENTITY_PROPERTIES.iter().any(|property| {
-            property.to_ascii_lowercase().contains("imei")
-                || property.to_ascii_lowercase().contains("serial")
-        }));
+        assert_eq!(
+            IDENTITY_PROPERTIES,
+            &[
+                "ro.product.device",
+                "ro.product.manufacturer",
+                "ro.board.platform",
+                "ro.boot.hardware.sku",
+                "ro.boot.flash.locked",
+                "ro.boot.vbmeta.device_state",
+            ]
+        );
+        assert_eq!(IDENTITY_PROPERTIES.len(), 6);
     }
 
     #[test]
