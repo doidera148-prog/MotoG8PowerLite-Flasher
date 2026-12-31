@@ -7,6 +7,7 @@ use std::io::{self, Read};
 
 pub mod firmware;
 pub mod flashfile;
+pub mod preflight;
 pub mod scatter;
 use std::process::{Command, ExitStatus, Stdio};
 use std::thread;
