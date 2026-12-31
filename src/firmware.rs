@@ -812,17 +812,12 @@ mod tests {
         assert_eq!(scatter_report.present_files, ["boot.img", "boot.img"]);
         assert!(scatter_report.missing_files.is_empty());
         assert_eq!(scatter_report.partition_files.len(), 2);
-        assert!(scatter_report.partition_files.iter().all(|reference| {
-            reference.present && reference.referenced_by_partitions == 2
-        }));
-        assert_eq!(
-            scatter_report.partition_files[0].partition_name,
-            "boot_a"
-        );
-        assert_eq!(
-            scatter_report.partition_files[1].partition_name,
-            "boot_b"
-        );
+        assert!(scatter_report
+            .partition_files
+            .iter()
+            .all(|reference| { reference.present && reference.referenced_by_partitions == 2 }));
+        assert_eq!(scatter_report.partition_files[0].partition_name, "boot_a");
+        assert_eq!(scatter_report.partition_files[1].partition_name, "boot_b");
     }
 
     #[test]
