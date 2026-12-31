@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::path::Path;
+use std::path::PathBuf;
 use xt2055_diagnostics::firmware::inspect_zip_package;
 use xt2055_diagnostics::{discover_devices as discover, AdbState};
 
@@ -28,8 +28,20 @@ struct FirmwareSummary {
 }
 
 #[tauri::command]
-fn discover_devices() -> DeviceSummary {
-    let report = discover();
+async fn discover_devices() -> DeviceSummary {
+    let report = tauri::async_runtime::spawn_blocking(discover).await;
+    let report = match report {
+        Ok(report) => report,
+        Err(_) => {
+            return DeviceSummary {
+                adb_devices: Vec::new(),
+                fastboot_devices: 0,
+                adb_error: Some("Falha interna durante a descoberta ADB.".to_owned()),
+                fastboot_error: Some("Falha interna durante a descoberta Fastboot.".to_owned()),
+            };
+        }
+    };
+
     let (adb_devices, adb_error) = match report.adb {
         Ok(devices) => (
             devices
@@ -63,47 +75,51 @@ fn discover_devices() -> DeviceSummary {
 }
 
 #[tauri::command]
-fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
-    let firmware_path = Path::new(&path);
-    if !firmware_path.is_file() {
-        return Err("O caminho informado não é um arquivo regular.".to_owned());
-    }
+async fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let firmware_path = PathBuf::from(path);
+        if !firmware_path.is_file() {
+            return Err("O caminho informado não é um arquivo regular.".to_owned());
+        }
 
-    let report = inspect_zip_package(firmware_path)
-        .map_err(|_| "Não foi possível inspecionar o ZIP. Verifique se o arquivo é válido e legível.".to_owned())?;
-    let (
-        scatter_platform,
-        scatter_project,
-        scatter_storage,
-        scatter_partitions,
-        downloadable_images_present,
-        downloadable_images_missing,
-    ) = match report.scatter.as_ref() {
-        Some(scatter) => (
-            scatter.manifest.platform.clone(),
-            scatter.manifest.project.clone(),
-            scatter.manifest.storage.clone(),
-            scatter.manifest.partitions.len(),
-            scatter.present_files.len(),
-            scatter.missing_files.len(),
-        ),
-        None => (None, None, None, 0, 0, 0),
-    };
+        let report = inspect_zip_package(&firmware_path)
+            .map_err(|_| "Não foi possível inspecionar o ZIP. Verifique se o arquivo é válido e legível.".to_owned())?;
+        let (
+            scatter_platform,
+            scatter_project,
+            scatter_storage,
+            scatter_partitions,
+            downloadable_images_present,
+            downloadable_images_missing,
+        ) = match report.scatter.as_ref() {
+            Some(scatter) => (
+                scatter.manifest.platform.clone(),
+                scatter.manifest.project.clone(),
+                scatter.manifest.storage.clone(),
+                scatter.manifest.partitions.len(),
+                scatter.present_files.len(),
+                scatter.missing_files.len(),
+            ),
+            None => (None, None, None, 0, 0, 0),
+        };
 
-    Ok(FirmwareSummary {
-        archive_size: report.archive_size,
-        sha256: report.sha256,
-        entries: report.entries.len(),
-        expanded_size: report.total_uncompressed_size,
-        scatter_platform,
-        scatter_project,
-        scatter_storage,
-        scatter_partitions,
-        downloadable_images_present,
-        downloadable_images_missing,
-        authenticity: "Não verificada — inventário não autentica firmware",
-        write_operations_enabled: false,
+        Ok(FirmwareSummary {
+            archive_size: report.archive_size,
+            sha256: report.sha256,
+            entries: report.entries.len(),
+            expanded_size: report.total_uncompressed_size,
+            scatter_platform,
+            scatter_project,
+            scatter_storage,
+            scatter_partitions,
+            downloadable_images_present,
+            downloadable_images_missing,
+            authenticity: "Não verificada — inventário não autentica firmware",
+            write_operations_enabled: false,
+        })
     })
+    .await
+    .map_err(|_| "Falha interna durante a inspeção do firmware.".to_owned())?
 }
 
 fn main() {
