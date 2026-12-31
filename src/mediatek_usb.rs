@@ -85,23 +85,23 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
         let configurations = (0..readable.descriptor.num_configurations)
             .map(|configuration_index| {
                 let device = &readable.device;
-            let interfaces = device
-                .config_descriptor(configuration_index)
-                .map(|configuration| {
-                    configuration
-                        .interfaces()
-                        .flat_map(|interface| interface.descriptors())
-                        .map(|alternate| MediaTekUsbInterface {
-                            configuration: configuration_index,
-                            interface_number: alternate.interface_number(),
-                            alternate_setting: alternate.setting_number(),
-                            class_code: alternate.class_code(),
-                            subclass_code: alternate.sub_class_code(),
-                            protocol_code: alternate.protocol_code(),
-                        })
-                        .collect()
-                })
-                .map_err(|_| ());
+                let interfaces = device
+                    .config_descriptor(configuration_index)
+                    .map(|configuration| {
+                        configuration
+                            .interfaces()
+                            .flat_map(|interface| interface.descriptors())
+                            .map(|alternate| MediaTekUsbInterface {
+                                configuration: configuration_index,
+                                interface_number: alternate.interface_number(),
+                                alternate_setting: alternate.setting_number(),
+                                class_code: alternate.class_code(),
+                                subclass_code: alternate.sub_class_code(),
+                                protocol_code: alternate.protocol_code(),
+                            })
+                            .collect()
+                    })
+                    .map_err(|_| ());
                 (configuration_index, interfaces)
             });
         let (interfaces, descriptor_warnings) =
