@@ -242,3 +242,6 @@ The CLI does not accept multiple devices or choose one implicitly. No ADB-visibl
 ### MediaTek USB session observations
 
 The desktop UI keeps a bounded in-memory history of the last 10 manual USB descriptor snapshots. Each entry contains only the local time and aggregate stage counts; it does not retain USB identifiers, serial strings, or device-specific identifiers. There is no background polling or hotplug watcher. A snapshot with descriptor-read warnings and no confirmed MediaTek device is shown as inconclusive, not as proof that BROM is absent. The history is discarded when the application session ends.
+
+
+The passive observer models each manual snapshot as `NotDetected`, `DevicesObserved`, or `Inconclusive`. A clean enumeration with no MediaTek VID is `NotDetected`; zero confirmed devices plus descriptor-read warnings is `Inconclusive`; any readable MediaTek device yields `DevicesObserved`, while warnings remain attached. This avoids conflating a clean negative observation with partial enumeration failure. The state is a descriptor-level observation, not proof of hardware absence, BROM protocol readiness, or authorization.
