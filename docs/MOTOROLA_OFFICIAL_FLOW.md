@@ -21,13 +21,13 @@ The reviewed official Software Fix download and user-guide pages do not publish 
 
 A browser login and a successful firmware catalog lookup inside Software Fix are not permission to copy its private service protocol. Third-party implementations that call undocumented endpoints, reuse private tokens, or imitate the official client are not an acceptable substitute for an official integration contract.
 
-The official documentation also does not establish that its powered-off recovery mode uses MediaTek BROM, Preloader, Download Agent, or SP Flash Tool. The project must not infer a transport from the MT6765 chipset or from the presence of a Scatter file.
+The official Motorola RSD service portal publishes LMST troubleshooting guidance that explicitly references `Connect BROM failed: STATUS_BROM_CMD_STARTCMD_FAIL` and `Preloader COM port not found` under phone flashing/recovery diagnostics. This is first-party evidence that Motorola's service tooling includes MediaTek BROM and Preloader communication paths. It corrects the earlier assumption that BROM was only a third-party path. The public guide does not expose the complete protocol, DA/authentication exchange, or a per-SKU recipe; it therefore does not by itself prove which exact recipe is enabled for XT2055-2.
 
 ## Project decision
 
 1. Keep the current Linux/Windows Tauri application diagnostic-only until an official, documented authorization integration is available.
 2. Build and test the desktop shell on Windows because the official Software Fix client is documented for Windows 10/11, not Linux.
-3. Treat Software Fix as the official user-operated recovery path. The user must authenticate inside the official client; this project must not collect Lenovo/Google credentials, intercept browser callbacks, extract tokens, or automate its private UI.
+3. Treat Motorola's official service ecosystem as the authority for recovery. Public end-user Software Fix guidance and the Motorola RSD/LMST service portal are distinct documentation surfaces: the latter explicitly documents BROM and Preloader service errors. The user must authenticate only through the official authorized client; this project must not collect credentials, intercept browser callbacks, extract tokens, or automate private service UI.
 4. Before considering any write capability, verify in the official client whether the exact XT2055-2 device is supported and whether it offers a matching package for the device's country/channel and hardware code.
 5. If official support is absent or ambiguous, stop. Do not fall back to undocumented service endpoints, MediaTek authentication bypasses, generic Scatter flashing, or forced Fastboot writes.
 6. Any future integration must be based on a public vendor SDK/API or written authorization and must document the exact supported model, package provenance, authentication semantics, transport, failure behavior, and data-loss implications.
@@ -55,7 +55,11 @@ Official references:
 - [Official Software Fix download](https://support.lenovo.com/us/en/downloads/DS101291)
 - [Software Fix guide (English)](https://support.lenovo.com/us/en/solutions/ht102605)
 
-## XT2055-2 recovery transport: MediaTek path
+## XT2055-2 recovery transport: official MediaTek BROM / Preloader path
+
+Motorola first-party evidence: the official [Motorola RSD troubleshooting portal](https://rsd.motorola.com/cs/servlets/guides?action=viewAllGuides) documents LMST errors `Connect BROM failed: STATUS_BROM_CMD_STARTCMD_FAIL` and `Preloader COM port not found` in its phone software-flashing troubleshooting section. This establishes that Motorola's official service tooling uses BROM and Preloader communication paths for supported MTK service workflows. It is not merely a community-tool technique.
+
+This first-party documentation does not publish the protocol or prove that every LMST recipe applies to every MTK phone. For the XT2055-2, the project direction is the official-authorized MediaTek BROM path, with Preloader treated as a distinct possible USB stage. Exact XT2055-2 recipe/eligibility still requires device-specific confirmation through the authorized service workflow.
 
 Device-specific project constraint (maintainer-confirmed): ordinary bootloader Fastboot is not the firmware-update path for this XT2055-2. Keep Fastboot in this application only as a limited read-only identity/diagnostic transport; do not present a Fastboot write flow as a recovery solution.
 
@@ -71,7 +75,7 @@ Implementation direction:
 1. Keep ADB and Fastboot discovery as separate read-only diagnostics. Fastboot must never be selected as the XT2055-2 firmware writer.
 2. Introduce a separate MediaTek transport domain only after its protocol and permitted operations are documented. Initial scope may be passive USB interface observation with VID/PID/interface descriptors only; do not send BROM sync, DA, auth, or memory commands.
 3. Model states explicitly as `NotDetected`, `PreloaderObserved`, `BootRomObserved`, `Ambiguous`, and `Unsupported`. USB identity is an observation, not cryptographic device attestation.
-4. Before any active handshake, establish an official Motorola/authorized-service contract for the exact XT2055-2 variant, including approved host tool, DA provenance, authentication requirements, supported firmware/channel, and recovery/failure behavior.
+4. Before any active handshake in this independent application, establish the permitted integration boundary for the official Motorola/authorized-service workflow and exact XT2055-2 variant, including approved host tool, DA provenance, authentication requirements, supported firmware/channel, and recovery/failure behavior. Do not reproduce private LMST internals.
 5. Do not infer a partition write plan from `is_download`, Scatter addresses, file names, or `signature_frp`. The existing ZIP/Scatter parser remains inventory-only.
 6. Keep all write operations disabled. The current package's `signature_frp` artifact is not validated and must never be sent to the device by this application.
 
@@ -83,4 +87,5 @@ Public third-party references are useful only as leads, not as authorization:
 
 - [Software Fix download and system requirements](https://support.lenovo.com/us/en/downloads/DS101291)
 - [Software Fix user guide and recovery flows](https://support.lenovo.com/br/pt/solutions/ht102605-how-to-use-rescue-and-smart-assistant-lenovo-moto-smart-assistant-smart-device-with-android-system)
+- [Motorola RSD official LMST troubleshooting portal — BROM and Preloader diagnostics](https://rsd.motorola.com/cs/servlets/guides?action=viewAllGuides)
 - [Motorola help: install and set up RSA](https://help.motorola.com/hc/apps/service/rsa/58/en-us/CGT1908244451.html)
