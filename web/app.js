@@ -51,8 +51,23 @@ refreshButton.addEventListener("click", async () => {
     const lines = [];
     if (report.adb_error) lines.push(`ADB: ${report.adb_error}`);
     else lines.push(`ADB: ${report.adb_devices.length ? report.adb_devices.join(" · ") : "nenhum dispositivo"}`);
-    if (report.fastboot_error) lines.push(`Fastboot: ${report.fastboot_error}`);
-    else lines.push(`Fastboot: ${report.fastboot_devices} dispositivo(s)`);
+    if (report.fastboot_error) {
+      lines.push(`Fastboot: ${report.fastboot_error}`);
+    } else {
+      let fastbootLine = `Fastboot: ${report.fastboot_devices} dispositivo(s)`;
+      if (report.fastboot_product) fastbootLine += ` · Produto: ${report.fastboot_product}`;
+      if (report.fastboot_unlocked) {
+        const unlocked = report.fastboot_unlocked.toLowerCase();
+        const state = unlocked === "no" || unlocked === "false" || unlocked === "0"
+          ? "não"
+          : unlocked === "yes" || unlocked === "true" || unlocked === "1"
+            ? "sim"
+            : report.fastboot_unlocked;
+        fastbootLine += ` · Bootloader desbloqueado: ${state}`;
+      }
+      lines.push(fastbootLine);
+      if (report.fastboot_identity_error) lines.push(report.fastboot_identity_error);
+    }
     deviceState.textContent = lines.join("\n");
   } catch (error) {
     showError(deviceState, String(error));
