@@ -64,11 +64,12 @@ function renderMediaTekUsb(report) {
       : device.stage === "preloader_observed"
         ? "Preloader observado (PID 0E8D:2000 documentado no AOSP)"
         : "MediaTek observado; estágio não confirmado";
+    const identityBoundary = "Identidade do modelo: não verificada. VID/PID e descritores USB não comprovam que o aparelho seja um XT2055-2.";
     const interfaces = device.interfaces.map((item) =>
       `IF ${item.interface_number}/${item.alternate_setting} · classe ${item.class_code.toString(16).padStart(2, "0")} · subclasse ${item.subclass_code.toString(16).padStart(2, "0")} · protocolo ${item.protocol_code.toString(16).padStart(2, "0")}`
     );
     const warnings = (device.descriptor_warnings ?? []).map((warning) => `Aviso: ${warning}`);
-    detail.textContent = [stage, ...interfaces, ...warnings].join(" · ");
+    detail.textContent = [identityBoundary, stage, ...interfaces, ...warnings].join(" · ");
     list.append(term, detail);
   }
   mediatekUsbResult.replaceChildren(list);
