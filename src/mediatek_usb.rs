@@ -82,8 +82,9 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
             continue;
         }
 
-        let configurations = (0..readable.descriptor.num_configurations).map(|configuration_index| {
-            let device = &readable.device;
+        let configurations = (0..readable.descriptor.num_configurations)
+            .map(|configuration_index| {
+                let device = &readable.device;
             let interfaces = device
                 .config_descriptor(configuration_index)
                 .map(|configuration| {
@@ -101,9 +102,10 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
                         .collect()
                 })
                 .map_err(|_| ());
-            (configuration_index, interfaces)
-        });
-        let (interfaces, descriptor_warnings) = collect_configuration_interfaces(configurations);
+                (configuration_index, interfaces)
+            });
+        let (interfaces, descriptor_warnings) =
+            collect_configuration_interfaces(configurations);
 
         observations.push(MediaTekUsbDevice {
             vendor_id: readable.descriptor.vendor_id,
@@ -170,7 +172,7 @@ fn classify_stage(product_id: u16) -> MediaTekUsbStage {
 mod tests {
     use super::{
         classify_stage, collect_configuration_interfaces, collect_readable_device_descriptors,
-        MediaTekUsbInterface, MediaTekUsbStage,
+        MediaTekUsbInterface, MediaTekUsbStage, UsbDeviceDescriptor,
     };
 
     #[test]
@@ -183,27 +185,33 @@ mod tests {
 
     #[test]
     fn partial_device_descriptor_failure_preserves_readable_devices_and_warning() {
-        let (devices, warnings) = collect_readable_device_descriptors(vec![
-            ("device-a", Ok(UsbDeviceDescriptor {
-                vendor_id: 0x0e8d,
-                product_id: 0x2000,
-                num_configurations: 1,
-            })),
+        let collection = collect_readable_device_descriptors(vec![
+            (
+                "device-a",
+                Ok(UsbDeviceDescriptor {
+                    vendor_id: 0x0e8d,
+                    product_id: 0x2000,
+                    num_configurations: 1,
+                }),
+            ),
             ("device-b", Err(())),
-            ("device-c", Ok(UsbDeviceDescriptor {
-                vendor_id: 0x1234,
-                product_id: 0x5678,
-                num_configurations: 1,
-            })),
+            (
+                "device-c",
+                Ok(UsbDeviceDescriptor {
+                    vendor_id: 0x1234,
+                    product_id: 0x5678,
+                    num_configurations: 1,
+                }),
+            ),
         ]);
 
-        assert_eq!(devices.len(), 2);
-        assert_eq!(devices[0].device, "device-a");
-        assert_eq!(devices[0].descriptor.vendor_id, 0x0e8d);
-        assert_eq!(devices[1].device, "device-c");
-        assert_eq!(devices[1].descriptor.product_id, 0x5678);
-        assert_eq!(warnings.len(), 1);
-        assert!(warnings[0].contains("descritor principal"));
+        assert_eq!(collection.devices.len(), 2);
+        assert_eq!(collection.devices[0].device, "device-a");
+        assert_eq!(collection.devices[0].descriptor.vendor_id, 0x0e8d);
+        assert_eq!(collection.devices[1].device, "device-c");
+        assert_eq!(collection.devices[1].descriptor.product_id, 0x5678);
+        assert_eq!(collection.warnings.len(), 1);
+        assert!(collection.warnings[0].contains("descritor principal"));
     }
 
     #[test]
