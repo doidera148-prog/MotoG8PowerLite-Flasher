@@ -926,6 +926,9 @@ mod tests {
             "/absolute/path",
             "\\absolute\\path",
             "C:/outside.txt",
+            "images/boot.img:stream",
+            "images/./boot.img",
+            "images//boot.img",
             "images\\boot.img",
             "images/\0boot.img",
         ] {
