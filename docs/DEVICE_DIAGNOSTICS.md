@@ -27,9 +27,13 @@ adb devices -l
 
 Expected result: one device with state `device`. If the state is `unauthorized`, unlock the phone and review the authorization prompt. If no device appears, check the cable, USB port, platform-tools installation, and the appropriate OS USB driver/udev configuration.
 
-The project library currently runs the same read-only enumeration command. It does not yet query Android properties or establish XT2055-2 compatibility.
+The project library runs this read-only enumeration command and exposes a fixed allowlist of ADB identity-property queries for an explicitly selected, authorized device. The collected values are observations reported by Android; they do not by themselves establish cryptographic hardware identity or firmware compatibility.
 
 ## Capture identity manually (read-only)
+
+The Rust library also collects a fixed allowlist of identity and boot-state properties through individual `adb -s <serial> shell getprop <property>` invocations. It does not accept caller-supplied property names or arbitrary shell commands. The collection includes model/product/board identifiers, reported hardware SKU, build fingerprint, Android release/security patch, bootloader version, and OS-reported boot lock properties. It stops on command failure or timeout and preserves empty values as empty observations.
+
+Use the manual commands below only when independently reproducing or checking the library's observations.
 
 After ADB authorization, these read-only commands can collect useful evidence:
 
