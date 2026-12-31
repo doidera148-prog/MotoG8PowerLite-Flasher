@@ -27,7 +27,7 @@ Until these requirements are backed by reliable device-specific documentation an
 - CI tests must use mocks/fixtures and must never write to a physical device.
 - Firmware binaries and proprietary images must not be committed to this repository.
 
-See [Safety policy](docs/SAFETY.md) and [Architecture](docs/ARCHITECTURE.md).
+See [Safety policy](docs/SAFETY.md), [Architecture](docs/ARCHITECTURE.md), and [Motorola official recovery boundary](docs/MOTOROLA_OFFICIAL_FLOW.md).
 
 ## Planned architecture
 
