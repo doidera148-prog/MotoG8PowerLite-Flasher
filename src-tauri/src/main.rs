@@ -1,9 +1,9 @@
 use serde::Serialize;
 use std::path::PathBuf;
 use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package};
-use xt2055_diagnostics::preflight::{evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
+use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
 use xt2055_diagnostics::{
-    discover_adb_devices, discover_devices as discover, read_device_identity,
+    discover_adb_devices, discover_devices as discover, discover_fastboot_devices, read_device_identity,
     read_fastboot_identity, select_adb_device, select_fastboot_device, AdbState,
 };
 
@@ -256,23 +256,36 @@ async fn inspect_preflight(path: String) -> Result<PreflightSummary, String> {
             return Err("O caminho informado não é um arquivo regular.".to_owned());
         }
 
-        let devices = discover_adb_devices()
-            .map_err(|_| "Não foi possível consultar ADB. Verifique os platform-tools e a autorização USB.".to_owned())?;
-        if devices.len() != 1 {
-            return Err(if devices.is_empty() {
-                "Nenhum dispositivo ADB encontrado. Inicie o Android e autorize a depuração USB.".to_owned()
-            } else {
-                "Mais de um dispositivo ADB foi encontrado. Conecte somente o aparelho que deseja avaliar.".to_owned()
-            });
-        }
-
-        let selected = select_adb_device(&devices[0])
-            .map_err(|_| "O dispositivo ADB não está no estado autorizado 'device'. Não é possível coletar a identidade.".to_owned())?;
-        let identity = read_device_identity(&selected)
-            .map_err(|_| "Falha ao coletar as propriedades de identidade permitidas via ADB.".to_owned())?;
         let firmware = inspect_zip_package(&firmware_path)
             .map_err(|_| "Não foi possível inspecionar o ZIP para o preflight.".to_owned())?;
-        let report = evaluate_firmware_preflight(&identity, &firmware);
+
+        let adb_devices = discover_adb_devices()
+            .map_err(|_| "Não foi possível consultar ADB. Verifique os platform-tools.".to_owned())?;
+        let report = if adb_devices.len() == 1 {
+            let selected = select_adb_device(&adb_devices[0])
+                .map_err(|_| "O dispositivo ADB não está autorizado. Não é possível coletar a identidade.".to_owned())?;
+            let identity = read_device_identity(&selected)
+                .map_err(|_| "Falha ao coletar as propriedades de identidade permitidas via ADB.".to_owned())?;
+            evaluate_firmware_preflight(&identity, &firmware)
+        } else if adb_devices.len() > 1 {
+            return Err("Mais de um dispositivo ADB foi encontrado. Conecte somente o aparelho que deseja avaliar.".to_owned());
+        } else {
+            let fastboot_devices = discover_fastboot_devices()
+                .map_err(|_| "Não foi possível consultar Fastboot. Verifique os platform-tools.".to_owned())?;
+            if fastboot_devices.len() != 1 {
+                return Err(if fastboot_devices.is_empty() {
+                    "Nenhum dispositivo ADB ou Fastboot encontrado. Inicie o Android ou entre no Bootloader.".to_owned()
+                } else {
+                    "Mais de um dispositivo Fastboot foi encontrado. Conecte somente o aparelho que deseja avaliar.".to_owned()
+                });
+            }
+            let selected = select_fastboot_device(&fastboot_devices[0])
+                .map_err(|_| "O dispositivo Fastboot detectado não passou pela validação.".to_owned())?;
+            let identity = read_fastboot_identity(&selected)
+                .map_err(|_| "Falha ao ler product/unlocked via Fastboot.".to_owned())?;
+            evaluate_fastboot_firmware_preflight(&identity, &firmware)
+        };
+
 
         let disposition = match report.disposition {
             PreflightDisposition::MetadataConsistent => "Metadados consistentes — não é autorização de flash",
