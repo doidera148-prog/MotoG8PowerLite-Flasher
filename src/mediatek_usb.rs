@@ -104,8 +104,7 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
                     .map_err(|_| ());
                 (configuration_index, interfaces)
             });
-        let (interfaces, descriptor_warnings) =
-            collect_configuration_interfaces(configurations);
+        let (interfaces, descriptor_warnings) = collect_configuration_interfaces(configurations);
 
         observations.push(MediaTekUsbDevice {
             vendor_id: readable.descriptor.vendor_id,
