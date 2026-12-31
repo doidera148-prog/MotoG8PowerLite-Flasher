@@ -4,6 +4,7 @@
 //! executed, or written to disk. The raw archive is streamed through SHA-256.
 
 use crate::flashfile::{parse_flashfile_xml, FlashfileManifest, FlashfileParseError};
+use crate::scatter::{parse_scatter, ScatterManifest, ScatterParseError};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fs::File;
@@ -12,6 +13,7 @@ use std::path::Path;
 use zip::ZipArchive;
 
 const MAX_FLASHFILE_XML_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_SCATTER_BYTES: u64 = 4 * 1024 * 1024;
 
 const MAX_ARCHIVE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_ENTRY_COUNT: usize = 20_000;
@@ -38,6 +40,8 @@ pub struct FirmwareInspection {
     pub total_uncompressed_size: u64,
     /// Parsed metadata from a unique flashfile.xml entry, if the archive contains one.
     pub flashfile: Option<FlashfileArchiveReport>,
+    /// Parsed MediaTek scatter inventory, when the archive contains one.
+    pub scatter: Option<ScatterArchiveReport>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +50,16 @@ pub struct FlashfileArchiveReport {
     /// Exact archive entry names referenced by the XML and present as non-directory entries.
     pub present_files: Vec<String>,
     /// Exact archive entry names referenced by the XML but absent from the ZIP inventory.
+    pub missing_files: Vec<String>,
+}
+
+/// Read-only inventory of the Scatter file and the downloadable image references it declares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScatterArchiveReport {
+    pub manifest: ScatterManifest,
+    /// Referenced image names that exactly match non-directory ZIP entries.
+    pub present_files: Vec<String>,
+    /// Referenced image names with no exact non-directory ZIP entry.
     pub missing_files: Vec<String>,
 }
 
@@ -73,6 +87,10 @@ pub enum FirmwareInspectionError {
     FlashfileTooLarge,
     FlashfileReadFailed,
     FlashfileParse(FlashfileParseError),
+    AmbiguousScatterManifest,
+    ScatterTooLarge,
+    ScatterReadFailed,
+    ScatterParse(ScatterParseError),
     PayloadIntegrityFailed,
     PayloadEntryUnsupported,
     PayloadEntryTooLarge,
@@ -197,6 +215,7 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
     let mut entry_names = HashSet::with_capacity(archive.len());
     let mut total_uncompressed_size = 0_u64;
     let mut flashfile_index = None;
+    let mut scatter_index = None;
 
     for index in 0..archive.len() {
         let entry = archive
@@ -220,14 +239,18 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
         }
 
         let is_directory = entry.is_dir();
-        if !is_directory
-            && name
-                .rsplit('/')
-                .next()
-                .is_some_and(|base| base.eq_ignore_ascii_case("flashfile.xml"))
-            && flashfile_index.replace(index).is_some()
-        {
-            return Err(FirmwareInspectionError::AmbiguousFlashfileManifest);
+        if !is_directory {
+            let basename = name.rsplit('/').next().unwrap_or_default();
+            if basename.eq_ignore_ascii_case("flashfile.xml")
+                && flashfile_index.replace(index).is_some()
+            {
+                return Err(FirmwareInspectionError::AmbiguousFlashfileManifest);
+            }
+            if basename.to_ascii_lowercase().ends_with("_android_scatter.txt")
+                && scatter_index.replace(index).is_some()
+            {
+                return Err(FirmwareInspectionError::AmbiguousScatterManifest);
+            }
         }
 
         entries.push(FirmwareEntry {
@@ -284,12 +307,52 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
         None
     };
 
+    // Scatter is untrusted metadata only. Download flags never become device operations.
+    let scatter = if let Some(index) = scatter_index {
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|_| FirmwareInspectionError::InvalidZip)?;
+        if entry.size() > MAX_SCATTER_BYTES {
+            return Err(FirmwareInspectionError::ScatterTooLarge);
+        }
+        let mut text = Vec::with_capacity(entry.size() as usize);
+        entry
+            .by_ref()
+            .take(MAX_SCATTER_BYTES + 1)
+            .read_to_end(&mut text)
+            .map_err(|_| FirmwareInspectionError::ScatterReadFailed)?;
+        if text.len() as u64 > MAX_SCATTER_BYTES {
+            return Err(FirmwareInspectionError::ScatterTooLarge);
+        }
+        let manifest = parse_scatter(&text).map_err(FirmwareInspectionError::ScatterParse)?;
+        let available_files: HashSet<&str> = entries
+            .iter()
+            .filter(|item| !item.is_directory)
+            .map(|item| item.name.as_str())
+            .collect();
+        let mut present_files = Vec::new();
+        let mut missing_files = Vec::new();
+        for partition in manifest.partitions.iter().filter(|partition| partition.download) {
+            if let Some(file_name) = partition.file_name.as_ref() {
+                if available_files.contains(file_name.as_str()) {
+                    present_files.push(file_name.clone());
+                } else {
+                    missing_files.push(file_name.clone());
+                }
+            }
+        }
+        Some(ScatterArchiveReport { manifest, present_files, missing_files })
+    } else {
+        None
+    };
+
     Ok(FirmwareInspection {
         archive_size,
         sha256,
         entries,
         total_uncompressed_size,
         flashfile,
+        scatter,
     })
 }
 
@@ -545,6 +608,7 @@ mod tests {
         let report = inspect_test_archive(&[("readme.txt", b"firmware package")])
             .expect("inspect archive without manifest");
         assert!(report.flashfile.is_none());
+        assert!(report.scatter.is_none());
     }
 
     #[test]
