@@ -126,8 +126,8 @@ fn validate_entry_sizes(
 /// size, compression ratio, and archive-internal entry names are bounded/validated.
 /// The same open file handle is hashed and then rewound for ZIP metadata inspection.
 pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareInspectionError> {
-    let mut file = File::open(path)
-        .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
+    let mut file =
+        File::open(path).map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
     let archive_size = file
         .metadata()
         .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?
