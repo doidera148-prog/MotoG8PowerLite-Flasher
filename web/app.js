@@ -29,9 +29,11 @@ function renderMediaTekUsb(report) {
     const term = document.createElement("dt");
     const detail = document.createElement("dd");
     term.textContent = `USB ${device.vendor_id.toUpperCase()}:${device.product_id.toUpperCase()}`;
-    const stage = device.stage === "preloader_observed"
-      ? "Preloader observado (PID documentado)"
-      : "MediaTek observado; estágio não confirmado (BROM não comprovado)";
+    const stage = device.stage === "boot_rom_observed"
+      ? "BROM observado por VID/PID 0E8D:0003 (mapeamento comunitário específico MT6765/XT2055-2; não é atestado criptográfico)"
+      : device.stage === "preloader_observed"
+        ? "Preloader observado (PID 0E8D:2000 documentado no AOSP)"
+        : "MediaTek observado; estágio não confirmado";
     const interfaces = device.interfaces.map((item) =>
       `IF ${item.interface_number}/${item.alternate_setting} · classe ${item.class_code.toString(16).padStart(2, "0")} · subclasse ${item.subclass_code.toString(16).padStart(2, "0")} · protocolo ${item.protocol_code.toString(16).padStart(2, "0")}`
     );
