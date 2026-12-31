@@ -30,26 +30,28 @@ struct FirmwareSummary {
 #[tauri::command]
 fn discover_devices() -> DeviceSummary {
     let report = discover();
-    let adb_devices = match report.adb {
-        Ok(devices) => devices
-            .into_iter()
-            .map(|device| match device.adb_state {
-                Some(AdbState::Device) => "Android conectado (ADB autorizado)".to_owned(),
-                Some(AdbState::Unauthorized) => "Android detectado (depuração não autorizada)".to_owned(),
-                Some(AdbState::Offline) => "Android detectado (offline)".to_owned(),
-                Some(AdbState::Recovery) => "Android em Recovery".to_owned(),
-                Some(AdbState::Sideload) => "Android em Sideload".to_owned(),
-                Some(AdbState::Bootloader) => "Android em Bootloader via ADB".to_owned(),
-                Some(AdbState::Unknown(_)) => "Dispositivo ADB em estado não reconhecido".to_owned(),
-                None => "Dispositivo ADB em estado desconhecido".to_owned(),
-            })
-            .collect(),
-        Err(_) => Vec::new(),
+    let (adb_devices, adb_error) = match report.adb {
+        Ok(devices) => (
+            devices
+                .into_iter()
+                .map(|device| match device.adb_state {
+                    Some(AdbState::Device) => "Android conectado (ADB autorizado)".to_owned(),
+                    Some(AdbState::Unauthorized) => "Android detectado (depuração não autorizada)".to_owned(),
+                    Some(AdbState::Offline) => "Android detectado (offline)".to_owned(),
+                    Some(AdbState::Recovery) => "Android em Recovery".to_owned(),
+                    Some(AdbState::Sideload) => "Android em Sideload".to_owned(),
+                    Some(AdbState::Bootloader) => "Android em Bootloader via ADB".to_owned(),
+                    Some(AdbState::Unknown(_)) => "Dispositivo ADB em estado não reconhecido".to_owned(),
+                    None => "Dispositivo ADB em estado desconhecido".to_owned(),
+                })
+                .collect(),
+            None,
+        ),
+        Err(_) => (Vec::new(), Some("Falha na consulta ADB. Verifique a instalação do platform-tools.".to_owned())),
     };
-    let adb_error = report.adb.err().map(|error| format!("{error:?}"));
     let (fastboot_devices, fastboot_error) = match report.fastboot {
         Ok(devices) => (devices.len(), None),
-        Err(error) => (0, Some(format!("{error:?}"))),
+        Err(_) => (0, Some("Falha na consulta Fastboot. Verifique a instalação do platform-tools.".to_owned())),
     };
 
     DeviceSummary {
@@ -68,20 +70,25 @@ fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
     }
 
     let report = inspect_zip_package(firmware_path)
-        .map_err(|error| format!("Falha na inspeção do pacote: {error:?}"))?;
-    let (scatter_platform, scatter_project, scatter_storage, scatter_partitions,
-        downloadable_images_present, downloadable_images_missing) =
-        match report.scatter.as_ref() {
-            Some(scatter) => (
-                scatter.manifest.platform.clone(),
-                scatter.manifest.project.clone(),
-                scatter.manifest.storage.clone(),
-                scatter.manifest.partitions.len(),
-                scatter.present_files.len(),
-                scatter.missing_files.len(),
-            ),
-            None => (None, None, None, 0, 0, 0),
-        };
+        .map_err(|_| "Não foi possível inspecionar o ZIP. Verifique se o arquivo é válido e legível.".to_owned())?;
+    let (
+        scatter_platform,
+        scatter_project,
+        scatter_storage,
+        scatter_partitions,
+        downloadable_images_present,
+        downloadable_images_missing,
+    ) = match report.scatter.as_ref() {
+        Some(scatter) => (
+            scatter.manifest.platform.clone(),
+            scatter.manifest.project.clone(),
+            scatter.manifest.storage.clone(),
+            scatter.manifest.partitions.len(),
+            scatter.present_files.len(),
+            scatter.missing_files.len(),
+        ),
+        None => (None, None, None, 0, 0, 0),
+    };
 
     Ok(FirmwareSummary {
         archive_size: report.archive_size,
