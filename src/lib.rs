@@ -4,6 +4,8 @@
 //! device operations. The only subprocess invocations are fixed discovery commands.
 
 use std::io::{self, Read};
+
+pub mod firmware;
 use std::process::{Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::Duration;
