@@ -36,6 +36,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
+      - name: Test frontend evidence schema
+        run: npm test
+
       - name: Build frontend
         run: npm run build
 
@@ -71,6 +74,9 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm install
+
+      - name: Test frontend evidence schema
+        run: npm test
 
       - name: Build frontend
         run: npm run build
