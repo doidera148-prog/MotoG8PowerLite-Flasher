@@ -245,3 +245,5 @@ The desktop UI keeps a bounded in-memory history of the last 10 manual USB descr
 
 
 The passive observer models each manual snapshot as `NotDetected`, `DevicesObserved`, or `Inconclusive`. A clean enumeration with no MediaTek VID is `NotDetected`; zero confirmed devices plus descriptor-read warnings is `Inconclusive`; any readable MediaTek device yields `DevicesObserved`, while warnings remain attached. This avoids conflating a clean negative observation with partial enumeration failure. The state is a descriptor-level observation, not proof of hardware absence, BROM protocol readiness, or authorization.
+
+The observer preserves independent per-device stage classifications when multiple MediaTek USB devices are present in the same snapshot. Regression coverage includes simultaneous BROM-mapped, Preloader-mapped, and unmapped product IDs. The UI explicitly states for each observation that VID/PID and interface descriptors do not verify the phone model (including XT2055-2); model identity must come from the separate, limited ADB identity preflight and remains an observation rather than cryptographic attestation.
