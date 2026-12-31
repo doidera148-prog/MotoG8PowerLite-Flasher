@@ -80,9 +80,9 @@ Install the Tauri CLI with `cargo install tauri-cli --version "^2"` if `cargo ta
 
 Motorola/Lenovo's official Software Fix documentation describes a Windows application for device diagnosis and software reinstallation. Its documented phone-rescue path uses Fastboot; it also mentions a powered-off rescue path with manual firmware selection. The documentation does not disclose the low-level transport used by that powered-off path and does not establish that XT2055-2 is supported by it.
 
-This project uses the official workflow as a behavioral and safety reference, not as permission to reverse-engineer private services or bypass authentication. The maintainer-confirmed XT2055-2 constraint is that firmware recovery is not performed through ordinary Fastboot; Fastboot remains read-only diagnostics. A separate MediaTek BootROM/Preloader path is the technical direction for investigation, but the exact Motorola-authorized transport, DA, and authentication contract are not publicly established. No BROM/DA/authentication handshake or write operation is implemented.
+Motorola's first-party RSD/LMST troubleshooting portal explicitly documents `Connect BROM failed: STATUS_BROM_CMD_STARTCMD_FAIL` and `Preloader COM port not found` in phone flashing diagnostics. This confirms that BROM/Preloader communication belongs to Motorola's official MTK service tooling; it is not merely a third-party technique. The maintainer confirms that XT2055-2 recovery is not performed through ordinary Fastboot. Fastboot remains read-only diagnostics, while the recovery architecture must target the official-authorized MediaTek BROM path. The public portal does not publish the complete DA/authentication protocol or a per-model XT2055-2 recipe. No BROM/DA/authentication handshake or write operation is implemented.
 
-Reference: [Lenovo/Motorola Software Fix instructions](https://support.lenovo.com/br/pt/solutions/ht102605).
+References: [Lenovo/Motorola Software Fix instructions](https://support.lenovo.com/br/pt/solutions/ht102605) · [Motorola RSD official LMST troubleshooting portal (BROM/Preloader)](https://rsd.motorola.com/cs/servlets/guides?action=viewAllGuides).
 
 ## Development status
 
