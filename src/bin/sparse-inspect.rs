@@ -48,15 +48,28 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         println!("{name}");
         println!("  ZIP expanded size: {zip_size} bytes");
         println!("  ZIP compressed size: {compressed_size} bytes");
-        println!("  Sparse version: {}.{}", report.major_version, report.minor_version);
+        println!(
+            "  Sparse version: {}.{}",
+            report.major_version, report.minor_version
+        );
         println!("  Block size: {} bytes", report.block_size);
         println!("  Logical size: {} bytes", report.logical_size);
         println!("  Chunks: {}", report.total_chunks);
-        println!("  RAW: {} chunks, {} blocks, {} bytes", report.raw_chunks, report.raw_blocks, report.raw_payload_bytes);
-        println!("  FILL: {} chunks, {} blocks", report.fill_chunks, report.fill_blocks);
-        println!("  DONT_CARE: {} chunks, {} blocks", report.dont_care_chunks, report.dont_care_blocks);
+        println!(
+            "  RAW: {} chunks, {} blocks, {} bytes",
+            report.raw_chunks, report.raw_blocks, report.raw_payload_bytes
+        );
+        println!(
+            "  FILL: {} chunks, {} blocks",
+            report.fill_chunks, report.fill_blocks
+        );
+        println!(
+            "  DONT_CARE: {} chunks, {} blocks",
+            report.dont_care_chunks, report.dont_care_blocks
+        );
         println!("  CRC32 chunks: {}", report.crc32_chunks);
         println!("  Header checksum field: {:#010x}", report.header_checksum);
+        println!("  Sparse checksum validation: not performed");
         println!("  Structural assessment: OK");
     }
 
