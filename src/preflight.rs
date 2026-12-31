@@ -368,6 +368,8 @@ mod tests {
                         file_name: Some("boot.img".to_owned()),
                         download: true,
                         partition_type: Some("NORMAL_ROM".to_owned()),
+                        partition_size: Some(0x2000000),
+                        physical_start_addr: Some(0x1c100000),
                     }],
                 },
                 present_files: vec!["boot.img".to_owned()],
