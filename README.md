@@ -137,3 +137,6 @@ The passive MediaTek observer exposes three explicit snapshot states: `not_detec
 ### Local MediaTek integration evidence report
 
 The desktop UI displays the eight approval gates from [docs/MEDIATEK_INTEGRATION_GATE.md](docs/MEDIATEK_INTEGRATION_GATE.md) as a local, static evidence snapshot. Each item is labeled partial, pending, or blocked with its current documented basis. This is not an online Motorola check, device attestation, DA validation, or authorization. The decision remains **NOT APPROVED** for active transport; no BROM handshake, DA transfer, authentication exchange, memory access, or write operation is enabled.
+
+
+The integration evidence snapshot can be exported from the GUI as a versioned JSON file. It contains only the static gate statuses, their documented basis, limitations, generation timestamp, and privacy declarations. It deliberately excludes device identifiers, local paths, credentials, tokens, and firmware contents. The export is not a vendor authorization or live device attestation.
