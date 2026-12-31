@@ -50,7 +50,11 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
     let candidates = devices.iter().map(|device| {
         let descriptor = device
             .device_descriptor()
-            .map(|descriptor| (\n                descriptor.vendor_id(),\n                descriptor.product_id(),\n                descriptor.num_configurations(),\n            ))
+            .map(|descriptor| (
+                descriptor.vendor_id(),
+                descriptor.product_id(),
+                descriptor.num_configurations(),
+            ))
             .map_err(|_| ());
         (device, descriptor)
     });
@@ -110,7 +114,9 @@ fn collect_readable_device_descriptors<T>(
 
     for (device, result) in candidates {
         match result {
-            Ok((vendor_id, product_id, num_configurations)) => {\n                readable.push((device, vendor_id, product_id, num_configurations));\n            }
+            Ok((vendor_id, product_id, num_configurations)) => {
+                readable.push((device, vendor_id, product_id, num_configurations));
+            }
             Err(()) => warnings.push(
                 "Um dispositivo USB foi enumerado, mas seu descritor principal não pôde ser lido; ele foi ignorado.".to_owned(),
             ),
