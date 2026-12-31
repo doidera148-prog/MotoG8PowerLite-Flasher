@@ -75,3 +75,23 @@ Before enabling any write capability, require all of the following:
 5. Tests using fixtures/mocks and a separate explicit hardware validation plan.
 
 No flashing, unlocking, erasing, format, auth bypass, or device write was performed during this audit.
+
+
+## Additional MTKClient source review
+
+A source-level search confirms that MTKClient contains an MT6765 chip configuration and an MT6765 stage-1 target. This establishes chipset-family code support only; it does not establish support for the Motorola `blackjack_64` board, its preloader build, its DA package, or its locked-bootloader recovery procedure.
+
+The reviewed MTKClient usage documentation explicitly documents exploit/bypass flows for SLA, DAA, and SBC. Its Chinese README also states that there is no public solution for devices with DAA, SLA, and remote verification enabled. The code includes dedicated SLA challenge/signature paths and exploit-related security handling.
+
+Consequences for this project:
+- Do not treat MTKClient's bypass routines as a legitimate Motorola authorization mechanism.
+- Do not copy or invoke exploit, patcher, security-disable, or bypass code.
+- Its documented `--stock` mode and DA protocol code may be studied separately, but only after proving that the device's actual handshake is supported without defeating its security controls.
+- MT6765 support alone is insufficient. We still need exact evidence for the XT2055-2 preloader, DA compatibility, security configuration, and an authorized service path.
+- The previously observed DA Auth indication from LMN Flash remains a tool-reported observation, not a cryptographic or vendor-confirmed attestation.
+
+References:
+- MTKClient chip configuration: https://github.com/bkerler/mtkclient/blob/main/mtkclient/config/brom_config.py
+- MTKClient usage and documented security bypass scope: https://github.com/bkerler/mtkclient/blob/main/README-USAGE.md
+- MTKClient Preloader handshake implementation: https://github.com/bkerler/mtkclient/blob/main/mtkclient/Library/mtk_preloader.py
+- MTKClient DA handler: https://github.com/bkerler/mtkclient/blob/main/mtkclient/Library/DA/mtk_da_handler.py
