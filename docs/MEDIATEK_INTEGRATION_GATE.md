@@ -104,3 +104,8 @@ Every gate below must be satisfied with a reviewable artifact. An empty, ambiguo
 | Device write operations | Disabled |
 
 **Decision remains NOT APPROVED** until all mandatory gates have explicit supporting evidence and a separate engineering review records the approval scope. Passing this checklist for one operation or firmware build must not be generalized to other variants or builds.
+
+
+## Local evidence report semantics
+
+The GUI's evidence report is intentionally a static snapshot of repository-known facts, not a live verifier. **Partial** means limited evidence exists but does not satisfy the gate; **Pending** means required evidence has not been established; **Blocked** means an authorization prerequisite is absent. No status is equivalent to approval. The report must remain fail-closed until a separate review records authoritative evidence and the exact permitted scope.
