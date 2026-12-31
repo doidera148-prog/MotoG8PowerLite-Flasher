@@ -39,6 +39,8 @@ pub struct FirmwareInspection {
     pub sha256: String,
     pub entries: Vec<FirmwareEntry>,
     pub total_uncompressed_size: u64,
+    /// Distinct archive paths colliding under ASCII case-insensitive comparison.
+    pub case_insensitive_collisions: Vec<Vec<String>>,
     /// Parsed metadata from a unique flashfile.xml entry, if the archive contains one.
     pub flashfile: Option<FlashfileArchiveReport>,
     /// Parsed MediaTek scatter inventory, when the archive contains one.
@@ -149,17 +151,43 @@ fn sha256_reader<R: Read>(
     Ok((hex, total))
 }
 
+fn find_ascii_case_insensitive_collisions(entries: &[FirmwareEntry]) -> Vec<Vec<String>> {
+    let mut groups: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    for entry in entries {
+        groups
+            .entry(entry.name.to_ascii_lowercase())
+            .or_default()
+            .push(entry.name.clone());
+    }
+    let mut collisions: Vec<Vec<String>> = groups
+        .into_values()
+        .filter(|names| names.len() > 1)
+        .map(|mut names| {
+            names.sort();
+            names
+        })
+        .collect();
+    collisions.sort();
+    collisions
+}
+
 fn validate_entry_name(name: &str) -> Result<(), FirmwareInspectionError> {
     if name.is_empty()
         || name.starts_with('/')
         || name.starts_with('\\')
         || name.contains('\\')
         || name.contains('\0')
-        || name.split('/').any(|component| component == "..")
-        || name
-            .split('/')
-            .next()
-            .is_some_and(|component| component.contains(':'))
+        || {
+            let path = name.strip_suffix('/').unwrap_or(name);
+            path.is_empty()
+                || path.split('/').any(|component| {
+                    component.is_empty()
+                        || component == "."
+                        || component == ".."
+                        || component.contains(':')
+                })
+        }
     {
         return Err(FirmwareInspectionError::UnsafeEntryName);
     }
@@ -392,11 +420,14 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
         None
     };
 
+    let case_insensitive_collisions = find_ascii_case_insensitive_collisions(&entries);
+
     Ok(FirmwareInspection {
         archive_size,
         sha256,
         entries,
         total_uncompressed_size,
+        case_insensitive_collisions,
         flashfile,
         scatter,
     })
@@ -884,6 +915,7 @@ mod tests {
     fn accepts_normal_archive_entry_names() {
         assert!(validate_entry_name("flashfile.xml").is_ok());
         assert!(validate_entry_name("images/boot.img").is_ok());
+        assert!(validate_entry_name("images/").is_ok());
     }
 
     #[test]
@@ -903,6 +935,37 @@ mod tests {
                 "entry name should be rejected: {name:?}"
             );
         }
+    }
+
+    #[test]
+    fn reports_ascii_case_insensitive_archive_path_collisions() {
+        let entries = vec![
+            FirmwareEntry {
+                name: "Images/Boot.img".to_owned(),
+                compressed_size: 1,
+                uncompressed_size: 1,
+                crc32: 0,
+                is_directory: false,
+            },
+            FirmwareEntry {
+                name: "images/boot.img".to_owned(),
+                compressed_size: 1,
+                uncompressed_size: 1,
+                crc32: 0,
+                is_directory: false,
+            },
+            FirmwareEntry {
+                name: "vendor.img".to_owned(),
+                compressed_size: 1,
+                uncompressed_size: 1,
+                crc32: 0,
+                is_directory: false,
+            },
+        ];
+        assert_eq!(
+            find_ascii_case_insensitive_collisions(&entries),
+            vec![vec!["Images/Boot.img".to_owned(), "images/boot.img".to_owned()]]
+        );
     }
 
     #[test]
