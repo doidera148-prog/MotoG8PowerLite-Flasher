@@ -22,6 +22,10 @@ pub struct ScatterPartition {
     /// The scatter's declared is_download flag; never an execution instruction.
     pub download: bool,
     pub partition_type: Option<String>,
+    /// Declared partition capacity in bytes, parsed from the untrusted Scatter field.
+    pub partition_size: Option<u64>,
+    /// Declared physical start address in bytes; sentinel values are preserved as raw numbers.
+    pub physical_start_addr: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +51,7 @@ pub enum ScatterParseError {
     InvalidDownloadFlag,
     UnsafeFileName,
     MetadataValueTooLarge,
+    InvalidHexValue,
 }
 
 #[derive(Default)]
@@ -58,6 +63,10 @@ struct PartitionBuilder {
     download: Option<bool>,
     partition_type: Option<String>,
     partition_type_seen: bool,
+    partition_size: Option<u64>,
+    partition_size_seen: bool,
+    physical_start_addr: Option<u64>,
+    physical_start_addr_seen: bool,
 }
 
 impl PartitionBuilder {
@@ -98,6 +107,22 @@ impl PartitionBuilder {
                 self.partition_type = Some(value);
                 Ok(())
             }
+            "partition_size" => {
+                if self.partition_size_seen {
+                    return Err(ScatterParseError::DuplicateField);
+                }
+                self.partition_size_seen = true;
+                self.partition_size = Some(parse_hex_u64(&value)?);
+                Ok(())
+            }
+            "physical_start_addr" => {
+                if self.physical_start_addr_seen {
+                    return Err(ScatterParseError::DuplicateField);
+                }
+                self.physical_start_addr_seen = true;
+                self.physical_start_addr = Some(parse_hex_u64(&value)?);
+                Ok(())
+            }
             _ => Ok(()),
         }
     }
@@ -133,6 +158,8 @@ impl PartitionBuilder {
             file_name: self.file_name,
             download,
             partition_type: self.partition_type,
+            partition_size: self.partition_size,
+            physical_start_addr: self.physical_start_addr,
         })
     }
 }
@@ -143,6 +170,17 @@ fn clean_value(value: &str) -> Result<String, ScatterParseError> {
         return Err(ScatterParseError::MetadataValueTooLarge);
     }
     Ok(value.to_owned())
+}
+
+fn parse_hex_u64(value: &str) -> Result<u64, ScatterParseError> {
+    let digits = value
+        .strip_prefix("0x")
+        .or_else(|| value.strip_prefix("0X"))
+        .ok_or(ScatterParseError::InvalidHexValue)?;
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(ScatterParseError::InvalidHexValue);
+    }
+    u64::from_str_radix(digits, 16).map_err(|_| ScatterParseError::InvalidHexValue)
 }
 
 fn set_once(target: &mut Option<String>, value: String) -> Result<(), ScatterParseError> {
@@ -288,7 +326,7 @@ pub fn parse_scatter(input: &[u8]) -> Result<ScatterManifest, ScatterParseError>
 mod tests {
     use super::{parse_scatter, ScatterParseError};
 
-    const SAMPLE: &str = "platform: MT6765\nproject: blackjack_64\nstorage: EMMC\n\n- partition_index: SYS0\n  partition_name: preloader\n  file_name: preloader_blackjack_64.bin\n  is_download: true\n  type: SV5_BL_BIN\n- partition_index: SYS1\n  partition_name: pgpt\n  file_name: NONE\n  is_download: false\n  type: NORMAL_ROM\n- partition_index: SYS2\n  partition_name: boot_a\n  file_name: boot.img\n  is_download: true\n  type: NORMAL_ROM\n";
+    const SAMPLE: &str = "platform: MT6765\nproject: blackjack_64\nstorage: EMMC\n\n- partition_index: SYS0\n  partition_name: preloader\n  file_name: preloader_blackjack_64.bin\n  is_download: true\n  type: SV5_BL_BIN\n  partition_size: 0x40000\n  physical_start_addr: 0x0\n- partition_index: SYS1\n  partition_name: pgpt\n  file_name: NONE\n  is_download: false\n  type: NORMAL_ROM\n- partition_index: SYS2\n  partition_name: boot_a\n  file_name: boot.img\n  is_download: true\n  type: NORMAL_ROM\n";
 
     #[test]
     fn parses_header_and_partition_inventory_without_commands() {
@@ -303,6 +341,8 @@ mod tests {
             Some("preloader_blackjack_64.bin")
         );
         assert!(manifest.partitions[0].download);
+        assert_eq!(manifest.partitions[0].partition_size, Some(0x40000));
+        assert_eq!(manifest.partitions[0].physical_start_addr, Some(0));
         assert_eq!(manifest.partitions[1].file_name, None);
         assert!(!manifest.partitions[1].download);
         assert_eq!(manifest.partitions[2].name, "boot_a");
