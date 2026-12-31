@@ -8,7 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@tauri-apps/api": "2.0.0",
+    "@tauri-apps/api": "2.12.5",
     "@tauri-apps/plugin-dialog": "2.0.0"
   },
   "devDependencies": {
