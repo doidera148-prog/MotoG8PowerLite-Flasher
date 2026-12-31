@@ -1,0 +1,43 @@
+# Motorola official recovery and authentication boundary
+
+## Verified official client
+
+Motorola/Lenovo documents **Software Fix (formerly Rescue and Smart Assistant)** as the official PC application for diagnosing devices and reinstalling device software.
+
+The current official download/support documentation lists Windows 10 (64-bit) and Windows 11 (64-bit). The official user guide describes:
+- a PC client and a companion Android application;
+- login through a browser using a Lenovo ID, Google account, or another supported credential;
+- phone recovery through Fastboot Connection when the model is supported and a matching ROM is available;
+- a separate model-selection path where product/model are selected and additional selectors such as HW code, SIM count, or target country may be requested;
+- an alternate powered-off rescue path, without publicly documenting its low-level USB protocol.
+
+The official documentation explicitly warns that not all features are available on every device. It instructs users to connect the device to determine whether the service supports it. Consequently, general support for Motorola phones is not evidence that the exact XT2055-2 / `blackjack_64` variant has an available rescue package or supported recovery path.
+
+## What is not publicly established
+
+The reviewed official Software Fix download and user-guide pages do not publish a developer SDK, public authentication API, protocol specification, or authorization contract for third-party flashing applications.
+
+A browser login and a successful firmware catalog lookup inside Software Fix are not permission to copy its private service protocol. Third-party implementations that call undocumented endpoints, reuse private tokens, or imitate the official client are not an acceptable substitute for an official integration contract.
+
+The official documentation also does not establish that its powered-off recovery mode uses MediaTek BROM, Preloader, Download Agent, or SP Flash Tool. The project must not infer a transport from the MT6765 chipset or from the presence of a Scatter file.
+
+## Project decision
+
+1. Keep the current Linux/Windows Tauri application diagnostic-only until an official, documented authorization integration is available.
+2. Build and test the desktop shell on Windows because the official Software Fix client is documented for Windows 10/11, not Linux.
+3. Treat Software Fix as the official user-operated recovery path. The user must authenticate inside the official client; this project must not collect Lenovo/Google credentials, intercept browser callbacks, extract tokens, or automate its private UI.
+4. Before considering any write capability, verify in the official client whether the exact XT2055-2 device is supported and whether it offers a matching package for the device's country/channel and hardware code.
+5. If official support is absent or ambiguous, stop. Do not fall back to undocumented service endpoints, MediaTek authentication bypasses, generic Scatter flashing, or forced Fastboot writes.
+6. Any future integration must be based on a public vendor SDK/API or written authorization and must document the exact supported model, package provenance, authentication semantics, transport, failure behavior, and data-loss implications.
+
+## Device-specific status
+
+For this project, the known handset reports model SKU XT2055-2, codename `blackjack`, platform MT6765, and a locked bootloader. The investigated local package reports Scatter project `blackjack_64` and matching metadata, but it has no `flashfile.xml`. These observations are useful for read-only inventory only. They do not prove Software Fix catalog eligibility, Motorola authentication, or safe write compatibility.
+
+No authentication request, firmware download from a vendor service, bootloader unlock, partition write, erase, or format is performed by the application.
+
+## Official references
+
+- [Software Fix download and system requirements](https://support.lenovo.com/us/en/downloads/DS101291)
+- [Software Fix user guide and recovery flows](https://support.lenovo.com/br/pt/solutions/ht102605-how-to-use-rescue-and-smart-assistant-lenovo-moto-smart-assistant-smart-device-with-android-system)
+- [Motorola help: install and set up RSA](https://help.motorola.com/hc/apps/service/rsa/58/en-us/CGT1908244451.html)
