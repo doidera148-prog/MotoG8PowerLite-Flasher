@@ -427,5 +427,4 @@ mod tests {
         assert_eq!(report.disposition, PreflightDisposition::Mismatch);
         assert!(!report.write_operations_enabled);
     }
-
 }
