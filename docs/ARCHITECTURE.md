@@ -118,3 +118,22 @@ The guide explicitly says not all features are available on all devices. Therefo
 The official guide is the behavioral reference for the recovery workflow. It does not publish the internal protocol or authorize cloning private network APIs. The project may implement an independent, transparent workflow only where package provenance, device matching, authorization, and transport behavior are documented and legally usable.
 
 Source: https://support.lenovo.com/br/pt/solutions/ht102605-how-to-use-rescue-and-smart-assistant-lenovo-moto-smart-device-with-android-system
+
+
+## Third-party Linux research: LMN Flash (read-only evaluation only)
+
+On 2026-12-31, the source code and README of [HikariCalyx/lmnflash](https://github.com/HikariCalyx/lmnflash) were inspected as a possible Linux alternative for firmware lookup. The project documents Linux x86_64 builds, Lenovo ID browser login via the `softwarefix://` callback, model-based firmware lookup, and Motorola factory package handling through `flashfile.xml`.
+
+The source in `src/firmware.rs` exposes a model lookup flow: `fetch_model_match_params(model, token, client_uuid)` requests the catalog's discriminator fields, and `fetch_firmware_by_model(...)` submits the selected values to the firmware lookup endpoint. This suggests a model-only lookup can be attempted without supplying an IMEI. It does not establish that the catalog returns an exact XT2055-2 package, nor that the returned package is authorized or safe for this handset.
+
+Important limitations and privacy observations:
+
+- The README describes Smartphone Flash as a write-capable workflow that executes a Motorola `flashfile.xml` package through `mfastboot` or built-in Fastboot. The application also documents single-partition flashing and other device-modifying features. It must not be treated as a lookup-only application.
+- The Fastboot autofill implementation in `src/fastboot_info.rs` reads `getvar all` and maps fields including serial number and IMEI. Do not use **Fill from fastboot** for this initial research, and do not share raw `getvar all` output.
+- The inspected Fastboot information path does not demonstrate a MediaTek BROM/Preloader/DA rescue backend. A package containing `flashfile.xml` is not evidence of a powered-off MediaTek recovery path.
+- The repository's model lookup uses Lenovo service endpoints and a Lenovo ID bearer token. Do not extract, log, share, or embed account tokens, and do not bypass service authentication or integrity checks.
+- No exact XT2055-2 / `blackjack_64` catalog match, Brazilian channel match, or locked-bootloader rescue support has been verified.
+
+Project decision: LMN Flash may be used as an external research reference for a manual model-based catalog lookup only. Do not integrate its flash executor, private service protocol, credentials, or destructive actions into this project. Do not start a flash or export/run a flash script. A catalog result must be independently checked against the exact XT2055-2 identity, region/channel, package metadata, provenance, and documented transport before any further decision.
+
+References: [LMN Flash README](https://github.com/HikariCalyx/lmnflash/blob/main/README.md), [firmware lookup implementation](https://github.com/HikariCalyx/lmnflash/blob/main/src/firmware.rs), [Fastboot information implementation](https://github.com/HikariCalyx/lmnflash/blob/main/src/fastboot_info.rs), [firmware flash UI](https://github.com/HikariCalyx/lmnflash/blob/main/src/firmware_flash.rs).
