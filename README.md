@@ -9,6 +9,7 @@ Desktop utility for inspecting and preparing supported Motorola Moto G8 Power Li
 - Detect connected devices through ADB and Fastboot.
 - Collect device identity and bootloader state using read-only operations.
 - Inspect firmware package structure and metadata without executing package contents.
+- Generate a compact local report of Scatter partitions and referenced images without uploading the firmware ZIP.
 - Verify device/firmware compatibility before any future write operation is considered.
 - Provide an auditable operation log and explicit safety gates.
 - Support Windows and Linux where the required platform tools and drivers are available.
@@ -42,6 +43,8 @@ The initial implementation is planned as a Rust core with a Tauri 2 desktop shel
 
 The frontend is a presentation layer. It must not construct or execute device commands.
 
+The current `firmware-inspect` CLI is a read-only bridge for validating local firmware archives while the Tauri interface is still being developed. It accepts one ZIP path and reports SHA-256, ZIP metadata, Scatter partition references, and exact image-name matches. It does not extract payloads or verify every ZIP entry CRC unless a separate explicit verification feature is added.
+
 ## Motorola Software Fix reference
 
 Motorola/Lenovo's official Software Fix documentation describes a Windows application for device diagnosis and software reinstallation. Its documented phone-rescue path uses Fastboot; it also mentions a powered-off rescue path with manual firmware selection. The documentation does not disclose the low-level transport used by that powered-off path and does not establish that XT2055-2 is supported by it.
@@ -57,10 +60,27 @@ Reference: [Lenovo/Motorola Software Fix instructions](https://support.lenovo.co
 3. [ ] Document authoritative device-specific firmware and bootloader procedures.
 4. [x] Implement read-only ADB/Fastboot detection.
 5. [x] Add fixture-based tests and CI.
-6. [ ] Implement firmware package inspection and compatibility validation.
-7. [ ] Reassess whether any write operation can be safely supported.
+6. [x] Implement bounded, read-only ZIP inspection, SHA-256 identity, Flashfile XML metadata parsing, and MediaTek Scatter inventory.
+7. [ ] Validate firmware authenticity and device/package compatibility using authoritative Motorola evidence.
+8. [ ] Reassess whether any authorized write operation can be safely supported.
 
 The read-only detection, fixture tests, formatting check, test suite, and Clippy checks passed on Linux and Windows in [CI run 21](https://github.com/doidera148-prog/MotoG8PowerLite-Flasher/actions/runs/52983959067). This validates the software checks, not hardware compatibility or flashing capability.
+
+## Local firmware inventory (read-only)
+
+With Rust installed, run the inspector against the ZIP on your computer:
+
+```bash
+cargo run --bin firmware-inspect -- "/path/to/firmware.zip"
+```
+
+For the XT2055-2 package discussed during development:
+
+```bash
+cargo run --bin firmware-inspect -- "$HOME/Downloads/QODS30.163_7_32_2202_220323_user_SIGN_011_SVC1.zip"
+```
+
+The report is small and includes the archive SHA-256, Scatter platform/project/storage, partition count, and whether each downloadable image filename exactly matches an entry in the ZIP. Share the report text instead of uploading the multi-gigabyte archive. The command only reads the local ZIP: it does not extract files, execute `flash_all.bat`, verify Motorola authenticity, contact the phone, or flash anything. ZIP payload CRC verification is not part of this quick inventory.
 
 ## Requirements
 
