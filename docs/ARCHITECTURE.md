@@ -102,3 +102,19 @@ Each observation preserves its property name and trimmed value. Empty values rem
 ## Test coverage
 
 The Rust tests include bounded-output reader behavior, rejection when output exceeds the configured limit, and assertions that identity collection builds only the fixed ADB argument sequence. These are isolated unit tests and do not invoke a physical handset. The CI workflow runs formatting, all-target/all-feature tests, and Clippy with warnings denied on Linux and Windows. A green CI run validates those software checks only; it does not prove device compatibility or authorize firmware writes.
+
+
+## Official recovery workflow model
+
+The current Lenovo/Motorola Software Fix guide describes two phone-rescue entry paths:
+
+1. **Fastboot connection:** connect the phone in Fastboot; Software Fix attempts to match the firmware automatically. If a matching model/package is available, the user downloads it and explicitly starts Rescue.
+2. **Powered-off/manual selection:** the guide says to enter the powered-off mode and select the device firmware. It does not document the USB protocol, authentication, or exact device support for this path.
+
+The manual phone selection flow exposes product name and model name and may request additional matching parameters such as HW Code, SIM count, and target country when no ROM match is found. The app must treat these as firmware-catalog selectors, not as proof of device identity. The values must be corroborated against the connected device and authoritative package metadata.
+
+The guide explicitly says not all features are available on all devices. Therefore a model appearing in a general product family, a third-party firmware listing, or a successful device detection must never be treated as proof that Software Fix supports rescue for XT2055-2.
+
+The official guide is the behavioral reference for the recovery workflow. It does not publish the internal protocol or authorize cloning private network APIs. The project may implement an independent, transparent workflow only where package provenance, device matching, authorization, and transport behavior are documented and legally usable.
+
+Source: https://support.lenovo.com/br/pt/solutions/ht102605-how-to-use-rescue-and-smart-assistant-lenovo-moto-smart-device-with-android-system
