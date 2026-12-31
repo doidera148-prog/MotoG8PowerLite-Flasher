@@ -796,7 +796,7 @@ mod tests {
 
     #[test]
     fn preserves_shared_scatter_image_references_per_partition() {
-        let scatter = b"platform: MT6765\\nproject: blackjack_64\\nstorage: EMMC\\n- partition_index: SYS0\\n  partition_name: boot_a\\n  file_name: boot.img\\n  is_download: true\\n  type: NORMAL_ROM\\n- partition_index: SYS1\\n  partition_name: boot_b\\n  file_name: boot.img\\n  is_download: true\\n  type: NORMAL_ROM\\n";
+        let scatter = b"platform: MT6765\nproject: blackjack_64\nstorage: EMMC\n- partition_index: SYS0\n  partition_name: boot_a\n  file_name: boot.img\n  is_download: true\n  type: NORMAL_ROM\n- partition_index: SYS1\n  partition_name: boot_b\n  file_name: boot.img\n  is_download: true\n  type: NORMAL_ROM\n";
         let report = inspect_test_archive(&[
             ("MT6765_Android_scatter.txt", scatter),
             ("boot.img", b"shared boot payload"),
