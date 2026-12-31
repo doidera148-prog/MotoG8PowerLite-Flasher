@@ -134,7 +134,10 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
     })
 }
 
-fn classify_observation_state(device_count: usize, warning_count: usize) -> MediaTekUsbObservationState {
+fn classify_observation_state(
+    device_count: usize,
+    warning_count: usize,
+) -> MediaTekUsbObservationState {
     if device_count > 0 {
         MediaTekUsbObservationState::DevicesObserved
     } else if warning_count > 0 {
