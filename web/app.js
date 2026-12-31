@@ -210,7 +210,7 @@ preflightButton.addEventListener("click", async () => {
   const path = firmwarePath.value.trim();
   if (!path) return showError(preflightResult, "Selecione ou informe primeiro o caminho do firmware ZIP.");
   preflightButton.disabled = true;
-  preflightResult.textContent = "Consultando identidade ADB e comparando metadados do firmware…";
+  preflightResult.textContent = "Consultando identidade ADB/Fastboot e comparando metadados do firmware…";
   try {
     renderPreflight(await invoke("inspect_preflight", { path }));
   } catch (error) {
