@@ -86,7 +86,11 @@ fn add_multi_property_check(
         Some(values.join(" | "))
     };
     let status = match &observed {
-        Some(_) if values.iter().all(|value| value.eq_ignore_ascii_case(expected)) => {
+        Some(_)
+            if values
+                .iter()
+                .all(|value| value.eq_ignore_ascii_case(expected)) =>
+        {
             CheckStatus::Match
         }
         Some(_) => CheckStatus::Mismatch,
@@ -310,8 +314,12 @@ pub fn evaluate_firmware_preflight(
         "This property is not a validation of the firmware package signature.",
     );
 
-    let has_mismatch = checks.iter().any(|check| check.status == CheckStatus::Mismatch);
-    let has_unknown = checks.iter().any(|check| check.status == CheckStatus::Unknown);
+    let has_mismatch = checks
+        .iter()
+        .any(|check| check.status == CheckStatus::Mismatch);
+    let has_unknown = checks
+        .iter()
+        .any(|check| check.status == CheckStatus::Unknown);
     let disposition = if has_mismatch {
         PreflightDisposition::Mismatch
     } else if has_unknown {
@@ -329,9 +337,7 @@ pub fn evaluate_firmware_preflight(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        evaluate_firmware_preflight, CheckStatus, PreflightDisposition,
-    };
+    use super::{evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
     use crate::firmware::{FirmwareEntry, FirmwareInspection, ScatterArchiveReport};
     use crate::scatter::{ScatterManifest, ScatterPartition};
     use crate::{DeviceIdentity, PropertyObservation};
