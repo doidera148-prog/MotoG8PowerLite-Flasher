@@ -47,6 +47,7 @@ pub enum ToolError {
     Failed { tool: &'static str, code: Option<i32>, stderr: String },
     OutputTooLarge { tool: &'static str },
     InvalidOutput { tool: &'static str },
+    InvalidDeviceSerial,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -256,9 +257,95 @@ fn parse_fastboot_devices(output: &str) -> Result<Vec<DetectedDevice>, ToolError
     Ok(devices)
 }
 
+
+/// A single Android property captured through the fixed, read-only ADB getprop command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PropertyObservation {
+    pub property: &'static str,
+    pub value: String,
+}
+
+/// Allowlisted identity properties collected from an already-discovered ADB device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceIdentity {
+    pub properties: Vec<PropertyObservation>,
+}
+
+const IDENTITY_PROPERTIES: &[&str] = &[
+    "ro.product.model",
+    "ro.product.device",
+    "ro.product.manufacturer",
+    "ro.product.name",
+    "ro.product.vendor.model",
+    "ro.product.vendor.device",
+    "ro.product.board",
+    "ro.board.platform",
+    "ro.boot.hardware.sku",
+    "ro.boot.product.hardware.sku",
+    "ro.build.fingerprint",
+    "ro.build.version.release",
+    "ro.build.version.security_patch",
+    "ro.bootloader",
+    "ro.boot.flash.locked",
+    "ro.boot.vbmeta.device_state",
+];
+
+fn validate_adb_serial(serial: &str) -> Result<(), ToolError> {
+    if serial.is_empty()
+        || serial.len() > 128
+        || serial
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+    {
+        return Err(ToolError::InvalidDeviceSerial);
+    }
+    Ok(())
+}
+
+/// Collect a fixed allowlist of read-only Android properties for one ADB serial.
+///
+/// The serial must come from a device returned by discover_adb_devices. No
+/// caller-provided property name or shell command is accepted.
+pub fn read_device_identity(serial: &str) -> Result<DeviceIdentity, ToolError> {
+    validate_adb_serial(serial)?;
+
+    let mut properties = Vec::with_capacity(IDENTITY_PROPERTIES.len());
+    for property in IDENTITY_PROPERTIES {
+        let (status, stdout, stderr) =
+            run_fixed_command("adb", &["-s", serial, "shell", "getprop", property])?;
+        ensure_success("adb", status, stderr)?;
+        properties.push(PropertyObservation {
+            property,
+            value: stdout.trim().to_owned(),
+        });
+    }
+
+    Ok(DeviceIdentity { properties })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{parse_adb_devices, parse_fastboot_devices, AdbState, Transport};
+    use super::{parse_adb_devices, parse_fastboot_devices, validate_adb_serial, AdbState, ToolError, Transport};
+
+
+    #[test]
+    fn accepts_normal_adb_serials() {
+        assert!(validate_adb_serial("ZX1A123456").is_ok());
+        assert!(validate_adb_serial("192.0.2.10:5555").is_ok());
+    }
+
+    #[test]
+    fn rejects_empty_or_argument_injection_adb_serials() {
+        assert_eq!(validate_adb_serial(""), Err(ToolError::InvalidDeviceSerial));
+        assert_eq!(
+            validate_adb_serial("device\\nunauthorized"),
+            Err(ToolError::InvalidDeviceSerial)
+        );
+        assert_eq!(
+            validate_adb_serial("serial with spaces"),
+            Err(ToolError::InvalidDeviceSerial)
+        );
+    }
 
     #[test]
     fn parses_adb_devices_and_states() {
