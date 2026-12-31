@@ -158,7 +158,9 @@ fn validate_file_name(value: &str) -> Result<(), ScatterParseError> {
         || value.starts_with('/')
         || value.starts_with('\\')
         || value.contains('\\')
-        || value.split('/').any(|component| component == ".." || component == ".")
+        || value
+            .split('/')
+            .any(|component| component == ".." || component == ".")
         || value
             .split('/')
             .next()
@@ -309,7 +311,10 @@ mod tests {
     #[test]
     fn rejects_empty_partition_index() {
         let input = b"- partition_index: \n  partition_name: boot\n  file_name: boot.img\n  is_download: true\n";
-        assert_eq!(parse_scatter(input), Err(ScatterParseError::MalformedPartition));
+        assert_eq!(
+            parse_scatter(input),
+            Err(ScatterParseError::MalformedPartition)
+        );
     }
 
     #[test]
@@ -338,7 +343,12 @@ mod tests {
 
     #[test]
     fn rejects_unsafe_file_references() {
-        for value in ["../boot.img", "/boot.img", "C:/boot.img", "images\\boot.img"] {
+        for value in [
+            "../boot.img",
+            "/boot.img",
+            "C:/boot.img",
+            "images\\boot.img",
+        ] {
             let input = format!(
                 "- partition_index: SYS0\n  partition_name: boot\n  file_name: {value}\n  is_download: true\n"
             );
