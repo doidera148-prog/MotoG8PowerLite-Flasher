@@ -30,6 +30,7 @@ pub struct MediaTekUsbDevice {
     pub product_id: u16,
     pub stage: MediaTekUsbStage,
     pub interfaces: Vec<MediaTekUsbInterface>,
+    pub descriptor_warnings: Vec<String>,
 }
 
 /// Enumerate MediaTek VID devices using descriptors only. No device is opened.
@@ -51,10 +52,17 @@ pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String>
         }
 
         let mut interfaces = Vec::new();
+        let mut descriptor_warnings = Vec::new();
         for configuration_index in 0..descriptor.num_configurations() {
-            let configuration = device.config_descriptor(configuration_index).map_err(|_| {
-                "Falha ao ler a configuração USB de um dispositivo MediaTek.".to_owned()
-            })?;
+            let configuration = match device.config_descriptor(configuration_index) {
+                Ok(configuration) => configuration,
+                Err(_) => {
+                    descriptor_warnings.push(format!(
+                        "Não foi possível ler a configuração USB {configuration_index}."
+                    ));
+                    continue;
+                }
+            };
 
             for interface in configuration.interfaces() {
                 for alternate in interface.descriptors() {
@@ -75,6 +83,7 @@ pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String>
             product_id: descriptor.product_id(),
             stage: classify_stage(descriptor.product_id()),
             interfaces,
+            descriptor_warnings,
         });
     }
 
