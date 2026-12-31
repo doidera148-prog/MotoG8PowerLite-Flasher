@@ -82,12 +82,15 @@ fn discard_exact<R: Read>(reader: &mut R, mut remaining: u64) -> Result<(), Spar
 ///
 /// Reading through EOF also allows a ZIP entry reader to validate its CRC.
 pub fn inspect_sparse<R: Read>(reader: &mut R) -> Result<SparseImageReport, SparseParseError> {
-    let mut header = [0_u8; FILE_HEADER_MIN as usize];
-    read_exact(reader, &mut header)?;
-
-    if read_u32(&header, 0) != SPARSE_MAGIC {
+    let mut magic = [0_u8; 4];
+    read_exact(reader, &mut magic)?;
+    if u32::from_le_bytes(magic) != SPARSE_MAGIC {
         return Err(SparseParseError::NotSparse);
     }
+
+    let mut header = [0_u8; FILE_HEADER_MIN as usize];
+    header[..4].copy_from_slice(&magic);
+    read_exact(reader, &mut header[4..])?;
 
     let major_version = read_u16(&header, 4);
     let minor_version = read_u16(&header, 6);
