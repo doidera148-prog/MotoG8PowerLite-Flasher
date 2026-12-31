@@ -6,8 +6,8 @@
 use std::io::{self, Read};
 
 pub mod firmware;
-pub mod mediatek_usb;
 pub mod flashfile;
+pub mod mediatek_usb;
 pub mod preflight;
 pub mod scatter;
 pub mod sparse;
