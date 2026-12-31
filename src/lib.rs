@@ -317,7 +317,9 @@ fn fastboot_getvar_args<'a>(serial: &'a str, variable: &'a str) -> [&'a str; 4] 
 }
 
 /// Select a discovered Fastboot device without exposing its serial to callers.
-pub fn select_fastboot_device(device: &DetectedDevice) -> Result<SelectedFastbootDevice, ToolError> {
+pub fn select_fastboot_device(
+    device: &DetectedDevice,
+) -> Result<SelectedFastbootDevice, ToolError> {
     if device.transport != Transport::Fastboot {
         return Err(ToolError::InvalidDeviceTransport);
     }
@@ -342,7 +344,9 @@ fn parse_fastboot_getvar(output: &str, variable: &str) -> Option<String> {
 }
 
 /// Read only the fixed Fastboot variables needed for device/firmware identification.
-pub fn read_fastboot_identity(device: &SelectedFastbootDevice) -> Result<FastbootIdentity, ToolError> {
+pub fn read_fastboot_identity(
+    device: &SelectedFastbootDevice,
+) -> Result<FastbootIdentity, ToolError> {
     let read_variable = |variable: &'static str| {
         let args = fastboot_getvar_args(&device.serial, variable);
         let (status, stdout, stderr) = run_fixed_command("fastboot", &args)?;
@@ -454,10 +458,9 @@ pub fn read_device_identity(device: &SelectedAdbDevice) -> Result<DeviceIdentity
 #[cfg(test)]
 mod tests {
     use super::{
-        identity_command_args, parse_adb_devices, parse_fastboot_devices, read_bounded,
-        select_adb_device, validate_adb_serial, AdbState, DetectedDevice, ToolError, Transport,
-        parse_fastboot_getvar, select_fastboot_device,
-        IDENTITY_PROPERTIES, MAX_CAPTURE_BYTES,
+        identity_command_args, parse_adb_devices, parse_fastboot_devices, parse_fastboot_getvar,
+        read_bounded, select_adb_device, select_fastboot_device, validate_adb_serial, AdbState,
+        DetectedDevice, ToolError, Transport, IDENTITY_PROPERTIES, MAX_CAPTURE_BYTES,
     };
     use std::io::Cursor;
 
