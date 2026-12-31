@@ -13,13 +13,43 @@ const preflightButton = document.querySelector("#inspect-preflight");
 const mediatekUsbButton = document.querySelector("#inspect-mediatek-usb");
 const mediatekUsbResult = document.querySelector("#mediatek-usb-result");
 
+const mediatekUsbHistory = [];
+const MAX_MEDIATEK_USB_HISTORY = 10;
+
+function renderMediaTekUsbHistory() {
+  const historyTarget = document.querySelector("#mediatek-usb-history");
+  const list = document.createElement("ol");
+
+  for (const snapshot of mediatekUsbHistory) {
+    const item = document.createElement("li");
+    item.textContent = snapshot;
+    list.append(item);
+  }
+
+  historyTarget.replaceChildren(list);
+  historyTarget.dataset.state = mediatekUsbHistory.length ? "success" : "idle";
+}
+
 function renderMediaTekUsb(report) {
   const devices = report.devices ?? [];
   const warnings = (report.warnings ?? []).map((warning) => `Aviso de enumeração: ${warning}`);
+  const stages = devices.reduce((counts, device) => {
+    counts[device.stage] = (counts[device.stage] ?? 0) + 1;
+    return counts;
+  }, {});
+  const summary = devices.length
+    ? `${devices.length} dispositivo(s) MediaTek; BROM: ${stages.boot_rom_observed ?? 0}; Preloader: ${stages.preloader_observed ?? 0}; ambíguo: ${stages.ambiguous ?? 0}.`
+    : warnings.length
+      ? "Enumeração inconclusiva: nenhum dispositivo MediaTek pôde ser confirmado e houve falha ao ler descritores."
+      : "Nenhum dispositivo com VID MediaTek visível nesta captura. Isso não prova ausência de BROM; energia, cabo, porta e driver podem afetar a enumeração.";
+
+  const historyEntry = `${new Date().toLocaleTimeString("pt-BR")} — ${summary}`;
+  mediatekUsbHistory.unshift(historyEntry);
+  mediatekUsbHistory.splice(MAX_MEDIATEK_USB_HISTORY);
+  renderMediaTekUsbHistory();
 
   if (devices.length === 0) {
-    const message = "Nenhum dispositivo com VID MediaTek visível na enumeração USB atual. Isso não prova ausência de BROM; estado de energia, cabo, porta e driver podem afetar a enumeração.";
-    mediatekUsbResult.textContent = [message, ...warnings].join("\n");
+    mediatekUsbResult.textContent = [summary, ...warnings].join("\\n");
     mediatekUsbResult.dataset.state = warnings.length ? "warning" : "idle";
     return;
   }
@@ -48,6 +78,7 @@ function renderMediaTekUsb(report) {
     mediatekUsbResult.append(warningList);
   }
   mediatekUsbResult.dataset.state = warnings.length ? "warning" : "success";
+  mediatekUsbResult.prepend(document.createTextNode(summary + "\\n"));
 }
 
 mediatekUsbButton.addEventListener("click", async () => {
