@@ -474,6 +474,7 @@ mod tests {
                 is_directory: false,
             }],
             total_uncompressed_size: 100,
+            case_insensitive_collisions: Vec::new(),
             flashfile: None,
             scatter: Some(ScatterArchiveReport {
                 manifest: ScatterManifest {
@@ -492,6 +493,7 @@ mod tests {
                 },
                 present_files: vec!["boot.img".to_owned()],
                 missing_files: Vec::new(),
+                partition_files: Vec::new(),
             }),
         }
     }
