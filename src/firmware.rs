@@ -5,8 +5,8 @@
 
 use crate::flashfile::{parse_flashfile_xml, FlashfileManifest, FlashfileParseError};
 use sha2::{Digest, Sha256};
-use std::fs::File;
 use std::collections::HashSet;
+use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use zip::ZipArchive;
