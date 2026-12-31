@@ -183,7 +183,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .into());
         }
         let selected = select_adb_device(&devices[0]).map_err(|error| {
-            io::Error::other(format!("ADB device is not eligible for identity reading: {error:?}"))
+            io::Error::other(format!(
+                "ADB device is not eligible for identity reading: {error:?}"
+            ))
         })?;
         let identity = read_device_identity(&selected)
             .map_err(|error| io::Error::other(format!("device identity read failed: {error:?}")))?;
