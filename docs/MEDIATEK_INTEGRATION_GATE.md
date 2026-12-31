@@ -109,3 +109,8 @@ Every gate below must be satisfied with a reviewable artifact. An empty, ambiguo
 ## Local evidence report semantics
 
 The GUI's evidence report is intentionally a static snapshot of repository-known facts, not a live verifier. **Partial** means limited evidence exists but does not satisfy the gate; **Pending** means required evidence has not been established; **Blocked** means an authorization prerequisite is absent. No status is equivalent to approval. The report must remain fail-closed until a separate review records authoritative evidence and the exact permitted scope.
+
+
+## Export format
+
+The GUI export uses the schema identifier `motog8powerlite-flasher/mediatek-integration-evidence`, version 1. It records a UTC generation timestamp, target project/model metadata, the global `NOT_APPROVED` decision, and the eight static gate records with their current status and limitations. Privacy declarations explicitly state that serial, IMEI, credentials/tokens, local paths, and firmware payloads are excluded. The JSON is a documentary snapshot only; it must never be consumed as a machine authorization token or as permission to start an active transport session.
