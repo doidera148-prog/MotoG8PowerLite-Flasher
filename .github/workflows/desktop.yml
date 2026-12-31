@@ -5,6 +5,9 @@ on:
     branches: [feature/tauri-graphical-shell]
     paths:
       - "src-tauri/**"
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "web/**"
       - "package.json"
       - "vite.config.js"
