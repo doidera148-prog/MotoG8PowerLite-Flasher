@@ -294,7 +294,7 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
 }
 
 
-/// Verify every non-directory ZIP payload explicitly by streaming it to EOF.
+/// Verify every non-directory ZIP payload by streaming it to EOF.
 ///
 /// The ZIP reader checks each entry's CRC-32 when EOF is reached. Data is discarded
 /// in a fixed-size buffer: no archive entry is extracted or retained in memory.
