@@ -206,10 +206,9 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
                 .rsplit('/')
                 .next()
                 .is_some_and(|base| base.eq_ignore_ascii_case("flashfile.xml"))
+            && flashfile_index.replace(index).is_some()
         {
-            if flashfile_index.replace(index).is_some() {
-                return Err(FirmwareInspectionError::AmbiguousFlashfileManifest);
-            }
+            return Err(FirmwareInspectionError::AmbiguousFlashfileManifest);
         }
 
         entries.push(FirmwareEntry {
