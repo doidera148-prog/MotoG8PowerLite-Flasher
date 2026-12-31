@@ -114,3 +114,8 @@ The GUI's evidence report is intentionally a static snapshot of repository-known
 ## Export format
 
 The GUI export uses the schema identifier `motog8powerlite-flasher/mediatek-integration-evidence`, version 1. It records a UTC generation timestamp, target project/model metadata, the global `NOT_APPROVED` decision, and the eight static gate records with their current status and limitations. Privacy declarations explicitly state that serial, IMEI, credentials/tokens, local paths, and firmware payloads are excluded. The JSON is a documentary snapshot only; it must never be consumed as a machine authorization token or as permission to start an active transport session.
+
+
+### Automated export contract tests
+
+The JSON export contract is tested with Node's built-in `node:test` runner (`npm test`). Tests pin the schema/version and XT2055-2 target, require exactly eight documented gates, constrain gate statuses, assert that active transport and device writes remain disabled, and verify the explicit privacy-exclusion declarations. These tests validate the local report structure only; they do not validate Motorola authorization or firmware authenticity.
