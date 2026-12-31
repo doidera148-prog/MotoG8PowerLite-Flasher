@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::path::PathBuf;
 use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload};
+use xt2055_diagnostics::mediatek_usb::{discover_mediatek_usb_devices, MediaTekUsbStage};
 use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
 use xt2055_diagnostics::{
     discover_adb_devices, discover_devices as discover, discover_fastboot_devices, read_device_identity,
@@ -16,6 +17,24 @@ struct DeviceSummary {
     adb_error: Option<String>,
     fastboot_error: Option<String>,
     fastboot_identity_error: Option<String>,
+}
+
+#[derive(Serialize)]
+struct MediaTekUsbInterfaceSummary {
+    configuration: u8,
+    interface_number: u8,
+    alternate_setting: u8,
+    class_code: u8,
+    subclass_code: u8,
+    protocol_code: u8,
+}
+
+#[derive(Serialize)]
+struct MediaTekUsbDeviceSummary {
+    vendor_id: String,
+    product_id: String,
+    stage: &'static str,
+    interfaces: Vec<MediaTekUsbInterfaceSummary>,
 }
 
 #[derive(Serialize)]
@@ -172,6 +191,39 @@ async fn discover_devices() -> DeviceSummary {
         fastboot_error,
         fastboot_identity_error,
     }
+}
+
+#[tauri::command]
+async fn inspect_mediatek_usb() -> Result<Vec<MediaTekUsbDeviceSummary>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        discover_mediatek_usb_devices().map(|devices| {
+            devices
+                .into_iter()
+                .map(|device| MediaTekUsbDeviceSummary {
+                    vendor_id: format!("{:04x}", device.vendor_id),
+                    product_id: format!("{:04x}", device.product_id),
+                    stage: match device.stage {
+                        MediaTekUsbStage::PreloaderObserved => "preloader_observed",
+                        MediaTekUsbStage::Ambiguous => "ambiguous",
+                    },
+                    interfaces: device
+                        .interfaces
+                        .into_iter()
+                        .map(|interface| MediaTekUsbInterfaceSummary {
+                            configuration: interface.configuration,
+                            interface_number: interface.interface_number,
+                            alternate_setting: interface.alternate_setting,
+                            class_code: interface.class_code,
+                            subclass_code: interface.subclass_code,
+                            protocol_code: interface.protocol_code,
+                        })
+                        .collect(),
+                })
+                .collect()
+        })
+    })
+    .await
+    .map_err(|_| "Falha interna durante a enumeração USB MediaTek.".to_owned())?
 }
 
 #[tauri::command]
@@ -348,7 +400,7 @@ async fn inspect_preflight(path: String) -> Result<PreflightSummary, String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![discover_devices, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight])
+        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
 }
