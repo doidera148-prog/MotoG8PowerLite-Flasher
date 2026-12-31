@@ -39,6 +39,15 @@ pub struct DetectedDevice {
     pub details: Vec<String>,
 }
 
+/// A selected ADB device whose transport and authorization state were validated.
+///
+/// Its serial is private so callers cannot construct this value from an arbitrary
+/// string. Obtain it with `select_adb_device` after device discovery.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectedAdbDevice {
+    serial: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolError {
     NotInstalled {
@@ -63,6 +72,8 @@ pub enum ToolError {
         tool: &'static str,
     },
     InvalidDeviceSerial,
+    InvalidDeviceTransport,
+    UnsupportedAdbDeviceState,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -289,7 +300,7 @@ pub struct PropertyObservation {
     pub value: String,
 }
 
-/// Allowlisted identity properties collected from an already-discovered ADB device.
+/// Allowlisted identity properties collected from a selected, authorized ADB device.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceIdentity {
     pub properties: Vec<PropertyObservation>,
@@ -326,17 +337,37 @@ fn validate_adb_serial(serial: &str) -> Result<(), ToolError> {
     Ok(())
 }
 
-/// Collect a fixed allowlist of read-only Android properties for one ADB serial.
+/// Validate a discovered device before allowing ADB identity queries.
 ///
-/// The serial must come from a device returned by discover_adb_devices. No
-/// caller-provided property name or shell command is accepted.
-pub fn read_device_identity(serial: &str) -> Result<DeviceIdentity, ToolError> {
-    validate_adb_serial(serial)?;
+/// Only the normal `device` state is accepted. Fastboot, recovery, unauthorized,
+/// offline, and unknown states are rejected.
+pub fn select_adb_device(device: &DetectedDevice) -> Result<SelectedAdbDevice, ToolError> {
+    if device.transport != Transport::Adb {
+        return Err(ToolError::InvalidDeviceTransport);
+    }
 
+    if device.adb_state != Some(AdbState::Device) {
+        return Err(ToolError::UnsupportedAdbDeviceState);
+    }
+
+    validate_adb_serial(&device.serial)?;
+
+    Ok(SelectedAdbDevice {
+        serial: device.serial.clone(),
+    })
+}
+
+/// Collect a fixed allowlist of read-only Android properties for a selected ADB device.
+///
+/// Obtain the selection with `select_adb_device` after `discover_adb_devices`.
+/// No caller-provided property name or shell command is accepted.
+pub fn read_device_identity(device: &SelectedAdbDevice) -> Result<DeviceIdentity, ToolError> {
     let mut properties = Vec::with_capacity(IDENTITY_PROPERTIES.len());
     for property in IDENTITY_PROPERTIES {
-        let (status, stdout, stderr) =
-            run_fixed_command("adb", &["-s", serial, "shell", "getprop", property])?;
+        let (status, stdout, stderr) = run_fixed_command(
+            "adb",
+            &["-s", &device.serial, "shell", "getprop", property],
+        )?;
         ensure_success("adb", status, stderr)?;
         properties.push(PropertyObservation {
             property,
@@ -350,8 +381,8 @@ pub fn read_device_identity(serial: &str) -> Result<DeviceIdentity, ToolError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_adb_devices, parse_fastboot_devices, validate_adb_serial, AdbState, ToolError,
-        Transport,
+        parse_adb_devices, parse_fastboot_devices, select_adb_device, validate_adb_serial,
+        AdbState, DetectedDevice, ToolError, Transport,
     };
 
     #[test]
@@ -369,6 +400,74 @@ mod tests {
         );
         assert_eq!(
             validate_adb_serial("serial with spaces"),
+            Err(ToolError::InvalidDeviceSerial)
+        );
+    }
+
+    #[test]
+    fn selects_only_normal_authorized_adb_devices() {
+        let device = DetectedDevice {
+            serial: "ZX1A123456".to_owned(),
+            transport: Transport::Adb,
+            adb_state: Some(AdbState::Device),
+            details: Vec::new(),
+        };
+
+        let selected = select_adb_device(&device).expect("authorized ADB device");
+        assert_eq!(selected.serial, "ZX1A123456");
+    }
+
+    #[test]
+    fn rejects_fastboot_devices_for_adb_identity() {
+        let device = DetectedDevice {
+            serial: "ZX1A123456".to_owned(),
+            transport: Transport::Fastboot,
+            adb_state: None,
+            details: Vec::new(),
+        };
+
+        assert_eq!(
+            select_adb_device(&device),
+            Err(ToolError::InvalidDeviceTransport)
+        );
+    }
+
+    #[test]
+    fn rejects_unauthorized_offline_and_missing_adb_states() {
+        for state in [
+            Some(AdbState::Unauthorized),
+            Some(AdbState::Offline),
+            Some(AdbState::Recovery),
+            Some(AdbState::Sideload),
+            Some(AdbState::Bootloader),
+            Some(AdbState::Unknown("unknown".to_owned())),
+            None,
+        ] {
+            let device = DetectedDevice {
+                serial: "ZX1A123456".to_owned(),
+                transport: Transport::Adb,
+                adb_state: state,
+                details: Vec::new(),
+            };
+
+            assert_eq!(
+                select_adb_device(&device),
+                Err(ToolError::UnsupportedAdbDeviceState)
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_serial_in_detected_device() {
+        let device = DetectedDevice {
+            serial: "bad serial".to_owned(),
+            transport: Transport::Adb,
+            adb_state: Some(AdbState::Device),
+            details: Vec::new(),
+        };
+
+        assert_eq!(
+            select_adb_device(&device),
             Err(ToolError::InvalidDeviceSerial)
         );
     }
