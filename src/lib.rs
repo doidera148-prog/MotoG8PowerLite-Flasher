@@ -456,7 +456,8 @@ mod tests {
     use super::{
         identity_command_args, parse_adb_devices, parse_fastboot_devices, read_bounded,
         select_adb_device, validate_adb_serial, AdbState, DetectedDevice, ToolError, Transport,
-        parse_fastboot_getvar, select_fastboot_device,\n        IDENTITY_PROPERTIES, MAX_CAPTURE_BYTES,
+        parse_fastboot_getvar, select_fastboot_device,
+        IDENTITY_PROPERTIES, MAX_CAPTURE_BYTES,
     };
     use std::io::Cursor;
 
