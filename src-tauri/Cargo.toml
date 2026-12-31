@@ -3,7 +3,7 @@ name = "xt2055-flasher-app"
 version = "0.1.0"
 description = "Read-only desktop interface for Moto G8 Power Lite firmware diagnostics"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.78"
 
 [build-dependencies]
 tauri-build = { version = "2" }
@@ -11,4 +11,5 @@ tauri-build = { version = "2" }
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2" }
+tauri-plugin-dialog = "=2.0.0"
 xt2055-diagnostics = { path = ".." }
