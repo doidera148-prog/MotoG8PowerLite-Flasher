@@ -3,11 +3,11 @@
 //! ZIP entries are inventoried from the central directory. No entry is extracted,
 //! executed, or written to disk. The raw archive is streamed through SHA-256.
 
+use crate::flashfile::{parse_flashfile_xml, FlashfileManifest, FlashfileParseError};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
-use crate::flashfile::{parse_flashfile_xml, FlashfileManifest, FlashfileParseError};
 use zip::ZipArchive;
 
 const MAX_FLASHFILE_XML_BYTES: u64 = 4 * 1024 * 1024;
@@ -240,8 +240,8 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             return Err(FirmwareInspectionError::FlashfileTooLarge);
         }
 
-        let manifest = parse_flashfile_xml(&xml)
-            .map_err(FirmwareInspectionError::FlashfileParse)?;
+        let manifest =
+            parse_flashfile_xml(&xml).map_err(FirmwareInspectionError::FlashfileParse)?;
         let mut present_files = Vec::new();
         let mut missing_files = Vec::new();
         for referenced in &manifest.referenced_files {
