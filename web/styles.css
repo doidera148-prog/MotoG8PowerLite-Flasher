@@ -48,3 +48,18 @@ footer { padding-top: 28px; text-align: center; font-size: 11px; }
   .result dl { grid-template-columns: 1fr; gap: 2px; }
   .result dd { margin-bottom: 8px; }
 }
+
+.sparse-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid #2b3949; }
+.sparse-heading h3, .sparse-entry h3 { margin: 0 0 6px; font-size: 14px; }
+.sparse-heading .hint { margin: 0; }
+.sparse-entry { padding: 14px 0; border-bottom: 1px solid #2b3949; }
+.sparse-entry:last-child { border-bottom: 0; }
+.sparse-entry p { margin: 8px 0 0; color: #9eacbd; font-size: 12px; }
+.sparse-entry dl { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr; gap: 5px 16px; margin: 10px 0 0; font-size: 12px; }
+.sparse-entry dt { color: #93a4b8; }
+.sparse-entry dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .sparse-heading { align-items: stretch; flex-direction: column; }
+  .sparse-entry dl { grid-template-columns: 1fr; gap: 2px; }
+  .sparse-entry dd { margin-bottom: 7px; }
+}
