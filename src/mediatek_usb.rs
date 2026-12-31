@@ -4,19 +4,17 @@
 //! control/bulk transfer, or reads a USB serial-number string.
 
 use rusb::{Context, UsbContext};
-use serde::Serialize;
 
 const MEDIATEK_VENDOR_ID: u16 = 0x0e8d;
 const MT65XX_PRELOADER_PRODUCT_ID: u16 = 0x2000;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaTekUsbStage {
     PreloaderObserved,
     Ambiguous,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaTekUsbInterface {
     pub configuration: u8,
     pub interface_number: u8,
@@ -72,11 +70,7 @@ pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String>
         observations.push(MediaTekUsbDevice {
             vendor_id: descriptor.vendor_id(),
             product_id: descriptor.product_id(),
-            stage: if descriptor.product_id() == MT65XX_PRELOADER_PRODUCT_ID {
-                MediaTekUsbStage::PreloaderObserved
-            } else {
-                MediaTekUsbStage::Ambiguous
-            },
+            stage: classify_stage(descriptor.product_id()),
             interfaces,
         });
     }
@@ -84,19 +78,23 @@ pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String>
     Ok(observations)
 }
 
+fn classify_stage(product_id: u16) -> MediaTekUsbStage {
+    if product_id == MT65XX_PRELOADER_PRODUCT_ID {
+        MediaTekUsbStage::PreloaderObserved
+    } else {
+        MediaTekUsbStage::Ambiguous
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{MediaTekUsbStage, MT65XX_PRELOADER_PRODUCT_ID};
+    use super::{classify_stage, MediaTekUsbStage};
 
     #[test]
     fn only_the_documented_preloader_pid_is_classified_as_preloader() {
-        assert_eq!(MT65XX_PRELOADER_PRODUCT_ID, 0x2000);
-        assert_eq!(
-            MediaTekUsbStage::PreloaderObserved,
-            MediaTekUsbStage::PreloaderObserved
-        );
+        assert_eq!(classify_stage(0x2000), MediaTekUsbStage::PreloaderObserved);
         // Other MediaTek product IDs deliberately remain ambiguous until
         // there is authoritative, device-specific descriptor evidence.
-        assert_ne!(0x2001_u16, MT65XX_PRELOADER_PRODUCT_ID);
+        assert_eq!(classify_stage(0x2001), MediaTekUsbStage::Ambiguous);
     }
 }
