@@ -58,9 +58,9 @@ The UI does not invoke a generic shell, accept device commands, extract firmware
 
 ### Device/firmware preflight (read-only)
 
-The graphical shell also provides a **Compatibilidade do dispositivo** preflight. It requires exactly one connected ADB device in the authorized `device` state, reads only the fixed identity-property allowlist, inspects the selected ZIP, and compares the observed identity with firmware metadata. It rejects zero or multiple ADB devices and does not display the device serial.
+The graphical shell also provides a **Compatibilidade do dispositivo** preflight. It prefers exactly one connected ADB device in the authorized `device` state and reads only the six fixed identity properties required by the comparison. If no ADB device is present, it falls back to exactly one Fastboot device and reads only `product` and `unlocked`; this path can perform partial checks but always reports the result as incomplete because Fastboot does not establish the XT2055-2 hardware SKU. Multiple devices on the selected transport, unauthorized ADB, or identity-read failures stop the workflow rather than selecting a device arbitrarily. Device serials are not displayed.
 
-The result distinguishes metadata matches, mismatches, unknown values, warnings, and informational observations. A result of “Metadados consistentes” is not proof of Motorola authenticity, service authorization, regional/channel eligibility, partition-write safety, or support for a particular recovery transport. The UI explicitly reports authenticity as unverified and keeps all write operations disabled. No Motorola authentication request is performed.
+The result distinguishes metadata matches, mismatches, unknown values, warnings, and informational observations. A result of “Metadados consistentes” from ADB is only a comparison of OS-reported identity and untrusted package metadata; a Fastboot-only result remains incomplete. Neither result proves Motorola authenticity, service authorization, regional/channel eligibility, partition-write safety, or support for a particular recovery transport. The UI explicitly reports authenticity as unverified and keeps all write operations disabled. No Motorola authentication request is performed.
 
 ### Linux development
 
