@@ -179,7 +179,7 @@ mod tests {
     };
 
     #[test]
-    fn only_the_documented_preloader_pid_is_classified_as_preloader() {
+    fn device_reported_brom_and_documented_preloader_pids_are_classified() {
         assert_eq!(classify_stage(0x0003), MediaTekUsbStage::BootRomObserved);
         assert_eq!(classify_stage(0x2000), MediaTekUsbStage::PreloaderObserved);
         // Unmapped MediaTek product IDs deliberately remain ambiguous.
