@@ -5,7 +5,7 @@
 
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 use zip::ZipArchive;
 
@@ -13,6 +13,7 @@ const MAX_ARCHIVE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_ENTRY_COUNT: usize = 20_000;
 const MAX_ENTRY_UNCOMPRESSED_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_TOTAL_UNCOMPRESSED_BYTES: u64 = 16 * 1024 * 1024 * 1024;
+const MAX_COMPRESSION_RATIO: u64 = 10_000;
 const HASH_BUFFER_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,11 +41,16 @@ pub enum FirmwareInspectionError {
     TooManyEntries,
     EntryTooLarge,
     TotalUncompressedSizeTooLarge,
+    CompressionRatioTooHigh,
+    UnsafeEntryName,
     InvalidZip,
     HashReadFailed,
 }
 
-fn sha256_reader<R: Read>(mut reader: R, max_bytes: u64) -> Result<(String, u64), FirmwareInspectionError> {
+fn sha256_reader<R: Read>(
+    mut reader: R,
+    max_bytes: u64,
+) -> Result<(String, u64), FirmwareInspectionError> {
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; HASH_BUFFER_BYTES];
     let mut total = 0_u64;
@@ -76,33 +82,77 @@ fn sha256_reader<R: Read>(mut reader: R, max_bytes: u64) -> Result<(String, u64)
     Ok((hex, total))
 }
 
+fn validate_entry_name(name: &str) -> Result<(), FirmwareInspectionError> {
+    if name.is_empty()
+        || name.starts_with('/')
+        || name.starts_with('\\')
+        || name.contains('\\')
+        || name.contains('\0')
+        || name.split('/').any(|component| component == "..")
+        || name
+            .split('/')
+            .next()
+            .is_some_and(|component| component.contains(':'))
+    {
+        return Err(FirmwareInspectionError::UnsafeEntryName);
+    }
+
+    Ok(())
+}
+
+fn validate_entry_sizes(
+    compressed_size: u64,
+    uncompressed_size: u64,
+) -> Result<(), FirmwareInspectionError> {
+    if uncompressed_size > MAX_ENTRY_UNCOMPRESSED_BYTES {
+        return Err(FirmwareInspectionError::EntryTooLarge);
+    }
+
+    if uncompressed_size > 0
+        && (compressed_size == 0
+            || uncompressed_size / compressed_size.max(1) > MAX_COMPRESSION_RATIO)
+    {
+        return Err(FirmwareInspectionError::CompressionRatioTooHigh);
+    }
+
+    Ok(())
+}
+
 /// Inspect a ZIP firmware package without extracting or executing any content.
 ///
-/// The archive size, entry count, individual expanded entry size, and total expanded
-/// size are bounded. The returned entry names are descriptive metadata only.
+/// The archive size, entry count, individual expanded entry size, aggregate expanded
+/// size, compression ratio, and archive-internal entry names are bounded/validated.
+/// The same open file handle is hashed and then rewound for ZIP metadata inspection.
 pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareInspectionError> {
-    let metadata = std::fs::metadata(path)
+    let mut file = File::open(path)
         .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
-    if !metadata.is_file() {
+    let archive_size = file
+        .metadata()
+        .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?
+        .len();
+
+    if !file
+        .metadata()
+        .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?
+        .is_file()
+    {
         return Err(FirmwareInspectionError::InvalidZip);
     }
 
-    let archive_size = metadata.len();
     if archive_size > MAX_ARCHIVE_BYTES {
         return Err(FirmwareInspectionError::ArchiveTooLarge);
     }
 
-    let hash_file = File::open(path)
-        .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
-    let (sha256, hashed_size) = sha256_reader(hash_file, MAX_ARCHIVE_BYTES)?;
+    let (sha256, hashed_size) = sha256_reader(&mut file, MAX_ARCHIVE_BYTES)?;
     if hashed_size != archive_size {
-        return Err(FirmwareInspectionError::Io("file size changed during inspection".to_owned()));
+        return Err(FirmwareInspectionError::Io(
+            "file size changed during inspection".to_owned(),
+        ));
     }
 
-    let archive_file = File::open(path)
+    file.seek(SeekFrom::Start(0))
         .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
-    let mut archive =
-        ZipArchive::new(archive_file).map_err(|_| FirmwareInspectionError::InvalidZip)?;
+    let mut archive = ZipArchive::new(file).map_err(|_| FirmwareInspectionError::InvalidZip)?;
 
     if archive.len() > MAX_ENTRY_COUNT {
         return Err(FirmwareInspectionError::TooManyEntries);
@@ -115,10 +165,12 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
         let entry = archive
             .by_index(index)
             .map_err(|_| FirmwareInspectionError::InvalidZip)?;
+        let name = entry.name().to_owned();
+        validate_entry_name(&name)?;
+
+        let compressed_size = entry.compressed_size();
         let uncompressed_size = entry.size();
-        if uncompressed_size > MAX_ENTRY_UNCOMPRESSED_BYTES {
-            return Err(FirmwareInspectionError::EntryTooLarge);
-        }
+        validate_entry_sizes(compressed_size, uncompressed_size)?;
 
         total_uncompressed_size = total_uncompressed_size
             .checked_add(uncompressed_size)
@@ -128,8 +180,8 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
         }
 
         entries.push(FirmwareEntry {
-            name: entry.name().to_owned(),
-            compressed_size: entry.compressed_size(),
+            name,
+            compressed_size,
             uncompressed_size,
             crc32: entry.crc32(),
             is_directory: entry.is_dir(),
@@ -146,7 +198,10 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
 
 #[cfg(test)]
 mod tests {
-    use super::{sha256_reader, FirmwareInspectionError, MAX_ARCHIVE_BYTES};
+    use super::{
+        sha256_reader, validate_entry_name, validate_entry_sizes, FirmwareInspectionError,
+        MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO,
+    };
     use std::io::Cursor;
 
     #[test]
@@ -168,5 +223,51 @@ mod tests {
     #[test]
     fn archive_limit_is_finite_and_supports_large_factory_packages() {
         assert_eq!(MAX_ARCHIVE_BYTES, 8 * 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn accepts_normal_archive_entry_names() {
+        assert!(validate_entry_name("flashfile.xml").is_ok());
+        assert!(validate_entry_name("images/boot.img").is_ok());
+    }
+
+    #[test]
+    fn rejects_unsafe_archive_entry_names() {
+        for name in [
+            "../outside.txt",
+            "images/../../outside.txt",
+            "/absolute/path",
+            "\\absolute\\path",
+            "C:/outside.txt",
+            "images\\boot.img",
+            "images/\0boot.img",
+        ] {
+            assert_eq!(
+                validate_entry_name(name),
+                Err(FirmwareInspectionError::UnsafeEntryName),
+                "entry name should be rejected: {name:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn accepts_compression_ratio_at_or_below_limit() {
+        assert!(validate_entry_sizes(1, MAX_COMPRESSION_RATIO).is_ok());
+    }
+
+    #[test]
+    fn rejects_compression_ratio_above_limit() {
+        assert_eq!(
+            validate_entry_sizes(1, MAX_COMPRESSION_RATIO + 1),
+            Err(FirmwareInspectionError::CompressionRatioTooHigh)
+        );
+    }
+
+    #[test]
+    fn rejects_nonempty_entry_with_zero_compressed_size() {
+        assert_eq!(
+            validate_entry_sizes(0, 1),
+            Err(FirmwareInspectionError::CompressionRatioTooHigh)
+        );
     }
 }
