@@ -45,6 +45,27 @@ The frontend is a presentation layer. It must not construct or execute device co
 
 The current `firmware-inspect` CLI is a read-only bridge for validating local firmware archives while the Tauri interface is still being developed. It accepts one ZIP path and reports SHA-256, ZIP metadata, Scatter partition references, and exact image-name matches. It does not extract payloads or verify every ZIP entry CRC unless a separate explicit verification feature is added.
 
+## Desktop application (Tauri 2)
+
+A first graphical shell is available in `src-tauri/` with a small Vite frontend in `web/`. It currently exposes only two read-only actions:
+
+- Discover ADB and Fastboot devices without displaying serial numbers.
+- Inspect a user-selected local ZIP and show its SHA-256, archive inventory, and Scatter summary.
+
+The UI does not invoke a generic shell, accept device commands, extract firmware, upload files, or expose flashing controls. Firmware authenticity is always reported as unverified, and write operations remain disabled.
+
+### Linux development
+
+Install the Tauri 2 Linux prerequisites (WebKitGTK, GTK, and the build tools) according to the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux). Install Node.js/npm and Rust, then run:
+
+```bash
+npm install
+npm run build
+cargo tauri dev --config src-tauri/tauri.conf.json
+```
+
+Install the Tauri CLI with `cargo install tauri-cli --version "^2"` if `cargo tauri` is unavailable. The GUI is an early scaffold; it must pass CI and local desktop validation before being treated as a release build.
+
 ## Motorola Software Fix reference
 
 Motorola/Lenovo's official Software Fix documentation describes a Windows application for device diagnosis and software reinstallation. Its documented phone-rescue path uses Fastboot; it also mentions a powered-off rescue path with manual firmware selection. The documentation does not disclose the low-level transport used by that powered-off path and does not establish that XT2055-2 is supported by it.
