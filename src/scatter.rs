@@ -415,6 +415,30 @@ mod tests {
     }
 
     #[test]
+    fn rejects_malformed_scatter_partition_addresses() {
+        let missing_prefix = b"- partition_index: SYS0\n  partition_name: boot\n  file_name: boot.img\n  is_download: true\n  partition_size: 2000000\n";
+        assert_eq!(
+            parse_scatter(missing_prefix),
+            Err(ScatterParseError::InvalidHexValue)
+        );
+
+        let overflow = b"- partition_index: SYS0\n  partition_name: boot\n  file_name: boot.img\n  is_download: true\n  physical_start_addr: 0x10000000000000000\n";
+        assert_eq!(
+            parse_scatter(overflow),
+            Err(ScatterParseError::InvalidHexValue)
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_partition_layout_fields() {
+        let duplicate = b"- partition_index: SYS0\n  partition_name: boot\n  file_name: boot.img\n  is_download: true\n  partition_size: 0x2000000\n  partition_size: 0x2000000\n";
+        assert_eq!(
+            parse_scatter(duplicate),
+            Err(ScatterParseError::DuplicateField)
+        );
+    }
+
+    #[test]
     fn rejects_empty_and_oversized_inputs() {
         assert_eq!(
             parse_scatter(b"platform: MT6765\n"),
