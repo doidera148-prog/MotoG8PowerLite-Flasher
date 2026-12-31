@@ -976,11 +976,9 @@ mod tests {
 
     #[test]
     fn reports_case_collisions_from_real_zip_inventory() {
-        let report = inspect_test_archive(&[
-            ("Images/Boot.img", b"upper"),
-            ("images/boot.img", b"lower"),
-        ])
-        .expect("inspect archive with case-colliding paths");
+        let report =
+            inspect_test_archive(&[("Images/Boot.img", b"upper"), ("images/boot.img", b"lower")])
+                .expect("inspect archive with case-colliding paths");
 
         assert_eq!(
             report.case_insensitive_collisions,
