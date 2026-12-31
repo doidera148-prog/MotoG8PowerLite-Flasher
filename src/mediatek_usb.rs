@@ -51,32 +51,27 @@ pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String>
             continue;
         }
 
-        let mut interfaces = Vec::new();
-        let mut descriptor_warnings = Vec::new();
-        for configuration_index in 0..descriptor.num_configurations() {
-            let configuration = match device.config_descriptor(configuration_index) {
-                Ok(configuration) => configuration,
-                Err(_) => {
-                    descriptor_warnings.push(format!(
-                        "Não foi possível ler a configuração USB {configuration_index}."
-                    ));
-                    continue;
-                }
-            };
-
-            for interface in configuration.interfaces() {
-                for alternate in interface.descriptors() {
-                    interfaces.push(MediaTekUsbInterface {
-                        configuration: configuration_index,
-                        interface_number: alternate.interface_number(),
-                        alternate_setting: alternate.setting_number(),
-                        class_code: alternate.class_code(),
-                        subclass_code: alternate.sub_class_code(),
-                        protocol_code: alternate.protocol_code(),
-                    });
-                }
-            }
-        }
+        let configurations = (0..descriptor.num_configurations()).map(|configuration_index| {
+            let interfaces = device
+                .config_descriptor(configuration_index)
+                .map(|configuration| {
+                    configuration
+                        .interfaces()
+                        .flat_map(|interface| interface.descriptors())
+                        .map(|alternate| MediaTekUsbInterface {
+                            configuration: configuration_index,
+                            interface_number: alternate.interface_number(),
+                            alternate_setting: alternate.setting_number(),
+                            class_code: alternate.class_code(),
+                            subclass_code: alternate.sub_class_code(),
+                            protocol_code: alternate.protocol_code(),
+                        })
+                        .collect()
+                })
+                .map_err(|_| ());
+            (configuration_index, interfaces)
+        });
+        let (interfaces, descriptor_warnings) = collect_configuration_interfaces(configurations);
 
         observations.push(MediaTekUsbDevice {
             vendor_id: descriptor.vendor_id(),
@@ -90,6 +85,26 @@ pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String>
     Ok(observations)
 }
 
+
+/// Preserve readable configurations when an individual USB configuration fails.
+fn collect_configuration_interfaces(
+    configurations: impl IntoIterator<Item = (u8, Result<Vec<MediaTekUsbInterface>, ()>)>,
+) -> (Vec<MediaTekUsbInterface>, Vec<String>) {
+    let mut interfaces = Vec::new();
+    let mut warnings = Vec::new();
+
+    for (configuration_index, result) in configurations {
+        match result {
+            Ok(mut configuration_interfaces) => interfaces.append(&mut configuration_interfaces),
+            Err(()) => warnings.push(format!(
+                "Não foi possível ler a configuração USB {configuration_index}."
+            )),
+        }
+    }
+
+    (interfaces, warnings)
+}
+
 fn classify_stage(product_id: u16) -> MediaTekUsbStage {
     if product_id == MT65XX_PRELOADER_PRODUCT_ID {
         MediaTekUsbStage::PreloaderObserved
@@ -100,7 +115,9 @@ fn classify_stage(product_id: u16) -> MediaTekUsbStage {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify_stage, MediaTekUsbStage};
+    use super::{
+        classify_stage, collect_configuration_interfaces, MediaTekUsbInterface, MediaTekUsbStage,
+    };
 
     #[test]
     fn only_the_documented_preloader_pid_is_classified_as_preloader() {
@@ -108,5 +125,38 @@ mod tests {
         // Other MediaTek product IDs deliberately remain ambiguous until
         // there is authoritative, device-specific descriptor evidence.
         assert_eq!(classify_stage(0x2001), MediaTekUsbStage::Ambiguous);
+
+    #[test]
+    fn partial_configuration_failure_preserves_other_interfaces_and_warning() {
+        let interface = MediaTekUsbInterface {
+            configuration: 0,
+            interface_number: 1,
+            alternate_setting: 0,
+            class_code: 0xff,
+            subclass_code: 0,
+            protocol_code: 0,
+        };
+
+        let (interfaces, warnings) = collect_configuration_interfaces(vec![
+            (0, Ok(vec![interface.clone()])),
+            (1, Err(())),
+            (2, Ok(Vec::new())),
+        ]);
+
+        assert_eq!(interfaces, vec![interface]);
+        assert_eq!(
+            warnings,
+            vec!["Não foi possível ler a configuração USB 1."]
+        );
+    }
+
+    #[test]
+    fn all_configuration_failures_return_warnings_without_interfaces() {
+        let (interfaces, warnings) =
+            collect_configuration_interfaces(vec![(0, Err(())), (1, Err(()))]);
+
+        assert!(interfaces.is_empty());
+        assert_eq!(warnings.len(), 2);
+    }
     }
 }
