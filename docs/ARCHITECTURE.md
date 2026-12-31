@@ -148,3 +148,12 @@ Safety bounds are enforced before returning a result: archive size is limited to
 Entry names are untrusted archive metadata and must never be used as output paths. The inspector does not extract entries, validate Motorola signatures, establish package provenance, parse or execute `flashfile.xml`, verify device compatibility, or authorize flashing. SHA-256 identifies the exact bytes inspected; it does not prove authenticity by itself.
 
 Unit tests cover the SHA-256 known-answer vector and rejection when the configured hash limit is exceeded. CI results must be checked for the commit that introduces this module before treating the implementation as validated.
+
+
+## Implemented read-only flashfile XML metadata inventory
+
+The `flashfile` module exposes `parse_flashfile_xml(&[u8])` and performs bounded, non-executing XML parsing. It inventories recognized operation, partition, and file-reference attributes using conservative aliases (for example, `operation`/`op`, `partition`/`part`, and `filename`/`file`). It does not assume that these aliases cover every Motorola package schema.
+
+Input is limited to 4 MiB, 50,000 XML events, nesting depth 64, 64 attributes per element, 4 KiB per recognized metadata value, and 4,096 collected references. DTD declarations are rejected. File references are treated as untrusted archive metadata; absolute paths, traversal components, drive-prefixed paths, backslashes, and NUL bytes are rejected.
+
+This parser does not extract referenced files, execute or translate commands, verify signatures, establish package provenance, or decide device compatibility. It is an inventory aid only. The exact XT2055-2 firmware package schema still requires validation against a legally obtained, trusted package fixture before adding schema-specific interpretation.
