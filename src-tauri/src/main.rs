@@ -1,7 +1,11 @@
 use serde::Serialize;
 use std::path::PathBuf;
 use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package};
-use xt2055_diagnostics::{discover_devices as discover, AdbState};
+use xt2055_diagnostics::preflight::{evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
+use xt2055_diagnostics::{
+    discover_adb_devices, discover_devices as discover, read_device_identity, select_adb_device,
+    AdbState,
+};
 
 #[derive(Serialize)]
 struct DeviceSummary {
@@ -23,6 +27,24 @@ struct FirmwareSummary {
     scatter_partitions: usize,
     downloadable_images_present: usize,
     downloadable_images_missing: usize,
+    authenticity: &'static str,
+    write_operations_enabled: bool,
+}
+
+
+#[derive(Serialize)]
+struct PreflightCheckSummary {
+    name: String,
+    status: &'static str,
+    expected: String,
+    observed: Option<String>,
+    detail: String,
+}
+
+#[derive(Serialize)]
+struct PreflightSummary {
+    disposition: &'static str,
+    checks: Vec<PreflightCheckSummary>,
     authenticity: &'static str,
     write_operations_enabled: bool,
 }
@@ -171,10 +193,66 @@ async fn inspect_sparse_images(path: String) -> Result<Vec<SparseEntrySummary>, 
     .map_err(|_| "Falha interna durante a análise Sparse.".to_owned())?
 }
 
+#[tauri::command]
+async fn inspect_preflight(path: String) -> Result<PreflightSummary, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let firmware_path = PathBuf::from(path);
+        if !firmware_path.is_file() {
+            return Err("O caminho informado não é um arquivo regular.".to_owned());
+        }
+
+        let devices = discover_adb_devices()
+            .map_err(|_| "Não foi possível consultar ADB. Verifique os platform-tools e a autorização USB.".to_owned())?;
+        if devices.len() != 1 {
+            return Err(if devices.is_empty() {
+                "Nenhum dispositivo ADB encontrado. Inicie o Android e autorize a depuração USB.".to_owned()
+            } else {
+                "Mais de um dispositivo ADB foi encontrado. Conecte somente o aparelho que deseja avaliar.".to_owned()
+            });
+        }
+
+        let selected = select_adb_device(&devices[0])
+            .map_err(|_| "O dispositivo ADB não está no estado autorizado 'device'. Não é possível coletar a identidade.".to_owned())?;
+        let identity = read_device_identity(&selected)
+            .map_err(|_| "Falha ao coletar as propriedades de identidade permitidas via ADB.".to_owned())?;
+        let firmware = inspect_zip_package(&firmware_path)
+            .map_err(|_| "Não foi possível inspecionar o ZIP para o preflight.".to_owned())?;
+        let report = evaluate_firmware_preflight(&identity, &firmware);
+
+        let disposition = match report.disposition {
+            PreflightDisposition::MetadataConsistent => "Metadados consistentes — não é autorização de flash",
+            PreflightDisposition::Mismatch => "Divergência de metadados",
+            PreflightDisposition::Incomplete => "Verificação incompleta",
+        };
+        let checks = report.checks.into_iter().map(|check| PreflightCheckSummary {
+            name: check.name,
+            status: match check.status {
+                CheckStatus::Match => "match",
+                CheckStatus::Mismatch => "mismatch",
+                CheckStatus::Unknown => "unknown",
+                CheckStatus::Warning => "warning",
+                CheckStatus::Information => "information",
+            },
+            expected: check.expected,
+            observed: check.observed,
+            detail: check.detail,
+        }).collect();
+
+        Ok(PreflightSummary {
+            disposition,
+            checks,
+            authenticity: "Não verificada — nenhuma autenticação Motorola foi executada",
+            write_operations_enabled: false,
+        })
+    })
+    .await
+    .map_err(|_| "Falha interna durante o preflight.".to_owned())?
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![discover_devices, inspect_firmware, inspect_sparse_images])
+        .invoke_handler(tauri::generate_handler![discover_devices, inspect_firmware, inspect_sparse_images, inspect_preflight])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
 }
