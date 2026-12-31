@@ -55,6 +55,30 @@ Official references:
 - [Official Software Fix download](https://support.lenovo.com/us/en/downloads/DS101291)
 - [Software Fix guide (English)](https://support.lenovo.com/us/en/solutions/ht102605)
 
+## XT2055-2 recovery transport: MediaTek path
+
+Device-specific project constraint (maintainer-confirmed): ordinary bootloader Fastboot is not the firmware-update path for this XT2055-2. Keep Fastboot in this application only as a limited read-only identity/diagnostic transport; do not present a Fastboot write flow as a recovery solution.
+
+The investigated package is a MediaTek MT6765 / EMMC Scatter package for project `blackjack_64`. Third-party device-specific material associates XT2055-2 Scatter packages in the QODS30.163-7-32 family with SP Flash Tool and a Download Agent. This is evidence of a community/service workflow, not proof of Motorola authorization, DA provenance, or safe compatibility for every package revision. It must not be used to infer a DA, bypass, or write recipe.
+
+Keep these concepts separate:
+- **BootROM (BROM):** the lowest-level MediaTek boot stage exposed by the SoC before normal Preloader execution. Its presence or USB enumeration alone does not authorize a session.
+- **Preloader:** a subsequent platform boot stage; a device may expose a Preloader USB interface depending on power state and boot configuration.
+- **Download Agent (DA):** a host-supplied component used by some MediaTek service flows after the initial handshake. The correct DA and any required authentication are device/vendor-specific; a Scatter file is not a DA and does not grant authorization.
+- **Authentication / SLA / DAA / SBC:** security gates must remain enforced. This project will not bypass them, forge authorization material, extract private credentials/tokens, or substitute an untrusted DA.
+
+Implementation direction:
+1. Keep ADB and Fastboot discovery as separate read-only diagnostics. Fastboot must never be selected as the XT2055-2 firmware writer.
+2. Introduce a separate MediaTek transport domain only after its protocol and permitted operations are documented. Initial scope may be passive USB interface observation with VID/PID/interface descriptors only; do not send BROM sync, DA, auth, or memory commands.
+3. Model states explicitly as `NotDetected`, `PreloaderObserved`, `BootRomObserved`, `Ambiguous`, and `Unsupported`. USB identity is an observation, not cryptographic device attestation.
+4. Before any active handshake, establish an official Motorola/authorized-service contract for the exact XT2055-2 variant, including approved host tool, DA provenance, authentication requirements, supported firmware/channel, and recovery/failure behavior.
+5. Do not infer a partition write plan from `is_download`, Scatter addresses, file names, or `signature_frp`. The existing ZIP/Scatter parser remains inventory-only.
+6. Keep all write operations disabled. The current package's `signature_frp` artifact is not validated and must never be sent to the device by this application.
+
+Public third-party references are useful only as leads, not as authorization:
+- [GETDroidTips: XT2055-2 QODS30.163-7-32 guide](https://www.getdroidtips.com/moto-g8-power-lite-android-10-update-confirmed/) describes SP Flash Tool, Scatter, and a DA for this model. Its guide also contains unsafe/unrelated claims; this project does not adopt its instructions.
+- [Telecelula: XT2055-2 QOD30.163 package listing](https://www.telecelula.com.br/NEW/download_procurar.asp?id=48015) identifies a MediaTek Flash Tool package and associated files. This is a third-party catalog, not a Motorola source.
+
 ## Official references
 
 - [Software Fix download and system requirements](https://support.lenovo.com/us/en/downloads/DS101291)
