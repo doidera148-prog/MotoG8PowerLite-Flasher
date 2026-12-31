@@ -1,7 +1,9 @@
 use serde::Serialize;
 use std::path::PathBuf;
 use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload};
-use xt2055_diagnostics::mediatek_usb::{discover_mediatek_usb_devices, MediaTekUsbStage};
+use xt2055_diagnostics::mediatek_usb::{
+    discover_mediatek_usb_devices, MediaTekUsbObservationState, MediaTekUsbStage,
+};
 use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
 use xt2055_diagnostics::{
     discover_adb_devices, discover_devices as discover, discover_fastboot_devices, read_device_identity,
@@ -40,6 +42,7 @@ struct MediaTekUsbDeviceSummary {
 
 #[derive(Serialize)]
 struct MediaTekUsbDiscoverySummary {
+    state: &'static str,
     devices: Vec<MediaTekUsbDeviceSummary>,
     warnings: Vec<String>,
 }
@@ -230,6 +233,11 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
                 })
                 .collect();
             MediaTekUsbDiscoverySummary {
+                state: match discovery.state {
+                    MediaTekUsbObservationState::NotDetected => "not_detected",
+                    MediaTekUsbObservationState::DevicesObserved => "devices_observed",
+                    MediaTekUsbObservationState::Inconclusive => "inconclusive",
+                },
                 devices,
                 warnings: discovery.warnings,
             }
