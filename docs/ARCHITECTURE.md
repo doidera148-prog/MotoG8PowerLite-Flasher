@@ -82,6 +82,8 @@ Do not convert unknown errors into success or “compatible”.
 
 Windows and Linux are intended targets. ADB/Fastboot availability and device access differ by platform; Linux may require udev rules and Windows may require an appropriate USB driver. These prerequisites must be documented and verified rather than silently modified by the application.
 
+The desktop CI validates the Tauri frontend/backend on both Ubuntu and Windows. Windows validation is required because the official Software Fix client is documented for Windows 10/11; it does not mean the private client is embedded, automated, or authenticated by this application. The evidence and integration boundary are recorded in [MOTOROLA_OFFICIAL_FLOW.md](MOTOROLA_OFFICIAL_FLOW.md).
+
 The official Motorola/Lenovo Software Fix documentation identifies Windows 10 or later as its PC platform. For phones, its documented rescue workflow connects through Fastboot; it also describes a powered-off rescue path with manual firmware selection. That documentation does not identify the low-level protocol for the powered-off path, nor does it prove XT2055-2 support. We must not label that path BROM, Preloader, SP Flash Tool, or any other transport without device-specific evidence.
 
 The project should reproduce the official workflow's safety properties and observable stages where possible, but must not impersonate Motorola services, extract credentials, bypass authentication, or reuse proprietary components without authorization.
