@@ -49,6 +49,14 @@ pub struct FlashfileArchiveReport {
     pub missing_files: Vec<String>,
 }
 
+/// Result of an explicit full-payload integrity pass. This validates ZIP stream CRC-32
+/// and declared expanded sizes; it does not establish firmware authenticity or compatibility.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirmwarePayloadVerification {
+    pub verified_entries: usize,
+    pub verified_uncompressed_bytes: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FirmwareInspectionError {
     Io(String),
@@ -65,6 +73,11 @@ pub enum FirmwareInspectionError {
     FlashfileTooLarge,
     FlashfileReadFailed,
     FlashfileParse(FlashfileParseError),
+    PayloadIntegrityFailed,
+    PayloadEntryUnsupported,
+    PayloadEntryTooLarge,
+    PayloadTotalTooLarge,
+    PayloadSizeMismatch,
 }
 
 fn sha256_reader<R: Read>(
@@ -280,11 +293,86 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
     })
 }
 
+
+/// Verify every non-directory ZIP payload by streaming it to EOF.
+///
+/// The ZIP reader checks each entry's CRC-32 when EOF is reached. Data is discarded
+/// in a fixed-size buffer: no archive entry is extracted or retained in memory.
+/// This is intentionally separate from `inspect_zip_package`, because a full pass
+/// can consume substantial CPU and I/O on multi-gigabyte firmware packages.
+pub fn verify_zip_payload(path: &Path) -> Result<FirmwarePayloadVerification, FirmwareInspectionError> {
+    let file = File::open(path).map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
+    let archive_size = file
+        .metadata()
+        .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?
+        .len();
+    if archive_size > MAX_ARCHIVE_BYTES {
+        return Err(FirmwareInspectionError::ArchiveTooLarge);
+    }
+
+    let mut archive = ZipArchive::new(file).map_err(|_| FirmwareInspectionError::InvalidZip)?;
+    if archive.len() > MAX_ENTRY_COUNT {
+        return Err(FirmwareInspectionError::TooManyEntries);
+    }
+
+    let mut verified_entries = 0_usize;
+    let mut verified_uncompressed_bytes = 0_u64;
+    let mut buffer = [0_u8; HASH_BUFFER_BYTES];
+
+    for index in 0..archive.len() {
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|_| FirmwareInspectionError::PayloadEntryUnsupported)?;
+        if entry.is_dir() {
+            continue;
+        }
+
+        let declared_size = entry.size();
+        if declared_size > MAX_ENTRY_UNCOMPRESSED_BYTES {
+            return Err(FirmwareInspectionError::EntryTooLarge);
+        }
+
+        let mut entry_bytes = 0_u64;
+        loop {
+            let count = entry
+                .read(&mut buffer)
+                .map_err(|_| FirmwareInspectionError::PayloadIntegrityFailed)?;
+            if count == 0 {
+                break;
+            }
+
+            entry_bytes = entry_bytes
+                .checked_add(count as u64)
+                .ok_or(FirmwareInspectionError::PayloadEntryTooLarge)?;
+            if entry_bytes > declared_size || entry_bytes > MAX_ENTRY_UNCOMPRESSED_BYTES {
+                return Err(FirmwareInspectionError::PayloadEntryTooLarge);
+            }
+
+            verified_uncompressed_bytes = verified_uncompressed_bytes
+                .checked_add(count as u64)
+                .ok_or(FirmwareInspectionError::PayloadTotalTooLarge)?;
+            if verified_uncompressed_bytes > MAX_TOTAL_UNCOMPRESSED_BYTES {
+                return Err(FirmwareInspectionError::PayloadTotalTooLarge);
+            }
+        }
+
+        if entry_bytes != declared_size {
+            return Err(FirmwareInspectionError::PayloadSizeMismatch);
+        }
+        verified_entries += 1;
+    }
+
+    Ok(FirmwarePayloadVerification {
+        verified_entries,
+        verified_uncompressed_bytes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         inspect_zip_package, sha256_reader, validate_entry_name, validate_entry_sizes,
-        FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
+        verify_zip_payload, FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
     };
     use std::fs::{self, File};
     use std::io::{Cursor, Write};
@@ -316,6 +404,59 @@ mod tests {
         let result = inspect_zip_package(&path);
         fs::remove_file(path).expect("remove test archive");
         result
+    }
+
+
+    #[test]
+    fn verifies_all_payloads_without_extracting_them() {
+        let id = NEXT_ARCHIVE_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "xt2055-flasher-verify-test-{}-{id}.zip",
+            std::process::id()
+        ));
+        let file = File::create(&path).expect("create test archive");
+        let mut writer = ZipWriter::new(file);
+        let options = FileOptions::default().compression_method(CompressionMethod::Stored);
+        writer.start_file("boot.img", options).expect("start entry");
+        writer.write_all(b"boot payload").expect("write entry");
+        writer.start_file("system.img", options).expect("start entry");
+        writer.write_all(b"system payload").expect("write entry");
+        writer.finish().expect("finish archive");
+
+        let result = verify_zip_payload(&path);
+        fs::remove_file(path).expect("remove test archive");
+        let report = result.expect("verify payloads");
+        assert_eq!(report.verified_entries, 2);
+        assert_eq!(report.verified_uncompressed_bytes, 25);
+    }
+
+    #[test]
+    fn rejects_payload_with_corrupted_central_directory_crc() {
+        let id = NEXT_ARCHIVE_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "xt2055-flasher-corrupt-test-{}-{id}.zip",
+            std::process::id()
+        ));
+        let file = File::create(&path).expect("create test archive");
+        let mut writer = ZipWriter::new(file);
+        writer
+            .start_file("boot.img", FileOptions::default().compression_method(CompressionMethod::Stored))
+            .expect("start entry");
+        writer.write_all(b"boot payload").expect("write entry");
+        writer.finish().expect("finish archive");
+
+        let mut bytes = fs::read(&path).expect("read archive");
+        let central_signature = [0x50, 0x4b, 0x01, 0x02];
+        let central = bytes
+            .windows(4)
+            .position(|window| window == central_signature)
+            .expect("central directory header");
+        bytes[central + 16] ^= 0x01;
+        fs::write(&path, bytes).expect("corrupt central directory CRC");
+
+        let result = verify_zip_payload(&path);
+        fs::remove_file(path).expect("remove test archive");
+        assert_eq!(result, Err(FirmwareInspectionError::PayloadIntegrityFailed));
     }
 
     #[test]
