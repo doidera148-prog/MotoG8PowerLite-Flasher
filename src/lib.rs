@@ -4,7 +4,7 @@
 //! device operations. The only subprocess invocations are fixed discovery commands.
 
 use std::io::{self, Read};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::Duration;
 
