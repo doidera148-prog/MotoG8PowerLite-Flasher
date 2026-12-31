@@ -74,9 +74,7 @@ fn validate_file_reference(value: &str) -> Result<(), FlashfileParseError> {
     validate_metadata_value(value)?;
     let normalized = value.replace('\\', "/");
     if normalized.starts_with('/')
-        || normalized
-            .split('/')
-            .any(|component| component == "..")
+        || normalized.split('/').any(|component| component == "..")
         || normalized
             .split('/')
             .next()
@@ -258,7 +256,8 @@ mod tests {
 
     #[test]
     fn accepts_empty_document_child_and_case_insensitive_attribute_names() {
-        let xml = br#"<FlashFile><step FILE="boot.img" PARTITION="boot" ACTION="flash"/></FlashFile>"#;
+        let xml =
+            br#"<FlashFile><step FILE="boot.img" PARTITION="boot" ACTION="flash"/></FlashFile>"#;
         let report = parse_flashfile_xml(xml).expect("valid XML");
         assert_eq!(report.referenced_files, ["boot.img"]);
         assert_eq!(report.partitions, ["boot"]);
