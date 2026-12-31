@@ -196,3 +196,18 @@ The `is_download` value is retained strictly as untrusted inventory metadata. It
 The ZIP inspector also detects a unique non-directory file whose basename ends in _Android_scatter.txt (case-insensitive), reads it in place with a 4 MiB cap, and parses it through parse_scatter. It reports the scatter's platform/project/storage, partition inventory, and which is_download: true image filenames exactly match non-directory ZIP entry names. Multiple Scatter candidates are rejected as ambiguous. Missing image references are reported, not repaired or fetched.
 
 This integration remains read-only: it does not parse partition addresses into write plans, execute the Windows batch file, invoke SP Flash Tool, invoke Fastboot, or infer that a package is safe/compatible to flash. The XT2055-2 archive structure supplied during development is the motivating real-world shape; the parser's automated tests still use synthetic fixtures, so a local run against the exact 1.95 GB package is required to confirm the end-to-end inventory before treating its output as validated.
+
+
+## Reuse audit and transport selection
+
+See [REUSE_AUDIT.md](REUSE_AUDIT.md) for the source-level assessment of MTKClient, SWAT, Moto Flash Tool, and Motorola Software Fix. The audit distinguishes license compatibility, reusable ideas, unsafe implementation patterns, and device-specific unknowns.
+
+Current decision:
+- Keep the Rust diagnostics and firmware-inspection core.
+- Treat MTKClient as a GPL-3.0 protocol research/reuse candidate only after auditing the exact MT6765 code paths and authorization behavior.
+- Do not reuse SWAT's flash executor: it requires an unlocked bootloader and uses shell-built commands.
+- Study Moto Flash Tool's firmware workflow, but do not port its shell command construction or broad `getvar all` collection.
+- Use Motorola Software Fix as the official workflow reference; its public documentation does not establish the powered-off transport or XT2055-2 support.
+- Do not select BROM/Preloader solely from the MT6765 chipset or USB enumeration.
+
+No write-capable transport is enabled. The firmware package's `fastboot signature signature_frp` branch remains an unverified package-specific behavior, not an authorization implementation we can safely reproduce without authoritative semantics and device-specific validation.
