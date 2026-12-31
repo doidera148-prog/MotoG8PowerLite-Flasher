@@ -391,9 +391,7 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             .collect();
         let mut reference_counts = std::collections::HashMap::new();
         for (_, file_name) in &downloadable_partitions {
-            *reference_counts
-                .entry(file_name.clone())
-                .or_insert(0_usize) += 1;
+            *reference_counts.entry(file_name.clone()).or_insert(0_usize) += 1;
         }
         let mut partition_files = Vec::with_capacity(downloadable_partitions.len());
         for (partition_name, file_name) in downloadable_partitions {
@@ -620,10 +618,10 @@ pub fn verify_zip_payload(
 #[cfg(test)]
 mod tests {
     use super::{
-        inspect_xt2055_sparse_entries, inspect_zip_package, sha256_reader, validate_entry_name,
-        validate_entry_sizes, verify_zip_payload, FirmwareEntry, FirmwareInspectionError,
-        find_ascii_case_insensitive_collisions, MAX_ARCHIVE_BYTES,
-        MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
+        find_ascii_case_insensitive_collisions, inspect_xt2055_sparse_entries, inspect_zip_package,
+        sha256_reader, validate_entry_name, validate_entry_sizes, verify_zip_payload,
+        FirmwareEntry, FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO,
+        MAX_FLASHFILE_XML_BYTES,
     };
     use std::fs::{self, File};
     use std::io::{Cursor, Write};
