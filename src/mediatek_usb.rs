@@ -85,7 +85,6 @@ pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String>
     Ok(observations)
 }
 
-
 /// Preserve readable configurations when an individual USB configuration fails.
 fn collect_configuration_interfaces(
     configurations: impl IntoIterator<Item = (u8, Result<Vec<MediaTekUsbInterface>, ()>)>,
