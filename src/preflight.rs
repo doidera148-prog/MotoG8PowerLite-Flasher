@@ -346,7 +346,12 @@ pub fn evaluate_fastboot_firmware_preflight(
 
     match scatter {
         Some(report) if !report.manifest.partitions.is_empty() => {
-            let downloadable = report.manifest.partitions.iter().filter(|item| item.download).count();
+            let downloadable = report
+                .manifest
+                .partitions
+                .iter()
+                .filter(|item| item.download)
+                .count();
             add_information(
                 &mut checks,
                 "Downloadable Scatter entries",
@@ -397,7 +402,9 @@ pub fn evaluate_fastboot_firmware_preflight(
         "Fastboot lock state is not proof of Motorola authorization or package acceptance.",
     );
 
-    let has_mismatch = checks.iter().any(|check| check.status == CheckStatus::Mismatch);
+    let has_mismatch = checks
+        .iter()
+        .any(|check| check.status == CheckStatus::Mismatch);
     let disposition = if has_mismatch {
         PreflightDisposition::Mismatch
     } else {
@@ -414,7 +421,10 @@ pub fn evaluate_fastboot_firmware_preflight(
 
 #[cfg(test)]
 mod tests {
-    use super::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
+    use super::{
+        evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus,
+        PreflightDisposition,
+    };
     use crate::firmware::{FirmwareEntry, FirmwareInspection, ScatterArchiveReport};
     use crate::scatter::{ScatterManifest, ScatterPartition};
     use crate::{DeviceIdentity, FastbootIdentity, PropertyObservation};
