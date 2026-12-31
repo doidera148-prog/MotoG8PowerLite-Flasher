@@ -35,6 +35,7 @@ struct MediaTekUsbDeviceSummary {
     product_id: String,
     stage: &'static str,
     interfaces: Vec<MediaTekUsbInterfaceSummary>,
+    descriptor_warnings: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -206,6 +207,7 @@ async fn inspect_mediatek_usb() -> Result<Vec<MediaTekUsbDeviceSummary>, String>
                         MediaTekUsbStage::PreloaderObserved => "preloader_observed",
                         MediaTekUsbStage::Ambiguous => "ambiguous",
                     },
+                    descriptor_warnings: device.descriptor_warnings,
                     interfaces: device
                         .interfaces
                         .into_iter()
