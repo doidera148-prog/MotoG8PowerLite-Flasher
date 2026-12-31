@@ -168,3 +168,14 @@ The ZIP inventory rejects exact duplicate entry names rather than selecting one 
 The manifest remains untrusted metadata. The integration does not extract package contents, interpret command syntax, validate Motorola package authenticity, infer device compatibility, select a transport, or authorize any write operation.
 
 The ZIP integration has regression tests covering present and missing file references, multiple manifest candidates, archives without a manifest, and the decompressed manifest size limit. These tests exercise ZIP creation and inspection using temporary files in the system temp directory; they do not execute any package operation.
+
+
+## Explicit streaming ZIP payload verification
+
+The firmware module also exposes `verify_zip_payload(&Path)` as a separate, opt-in integrity pass. It streams every non-directory entry to EOF through the ZIP reader, discarding data into a fixed 64 KiB buffer and never extracting or retaining payloads. The ZIP reader validates each entry's CRC-32 when the stream reaches EOF; the verifier independently counts actual expanded bytes and checks them against the declared per-entry size and the 8 GiB per-entry / 16 GiB aggregate limits.
+
+This pass is intentionally not part of `inspect_zip_package`: a multi-gigabyte factory package can require substantial CPU and storage I/O to decompress fully. It is bounded by the existing archive, entry-count, per-entry expanded-size, and aggregate expanded-size limits, but those limits do not provide a strict wall-clock or CPU-time guarantee. The caller should expose it as a distinct operation with progress/cancellation support before integrating it into a GUI workflow.
+
+Encrypted entries and unsupported ZIP features are rejected by the ZIP reader and reported as unsupported; the application must not request passwords, bypass encryption, or treat a skipped entry as verified. A successful result means only that all supported payload streams reached EOF with matching CRC-32 and declared expanded sizes. CRC-32 is an accidental-corruption check, not a cryptographic authenticity check; the SHA-256 archive digest still does not prove Motorola provenance, signature validity, device compatibility, or authorization to flash.
+
+Tests cover successful streaming verification of multiple entries and rejection when a central-directory CRC is corrupted. The operation remains read-only and does not communicate with or modify a connected device.
