@@ -345,42 +345,66 @@ const integrationEvidence = [
   {
     gate: "Identidade e variante XT2055-2",
     status: "Parcial",
-    detail: "ADB/firmware já forneceram observações compatíveis com blackjack e MT6765; USB não atesta o modelo e a evidência não é criptográfica."
+    detail: "ADB/firmware já forneceram observações compatíveis com blackjack e MT6765; USB não atesta o modelo e a evidência não é criptográfica.",
+    evidence_class: "observed_metadata",
+    confidence: "limited_non_cryptographic",
+    references: ["docs/ARCHITECTURE.md","docs/MEDIATEK_INTEGRATION_GATE.md"]
   },
   {
     gate: "Escopo de integração autorizado",
     status: "Bloqueado",
-    detail: "Não há contrato público verificado que autorize este aplicativo independente a executar o fluxo de serviço."
+    detail: "Não há contrato público verificado que autorize este aplicativo independente a executar o fluxo de serviço.",
+    evidence_class: "authorization_gap",
+    confidence: "not_established",
+    references: ["docs/MEDIATEK_INTEGRATION_GATE.md"]
   },
   {
     gate: "Procedência e integridade do DA",
     status: "Pendente",
-    detail: "Nenhum DA aprovado para esta variante, origem verificável e digest autorizado foram estabelecidos."
+    detail: "Nenhum DA aprovado para esta variante, origem verificável e digest autorizado foram estabelecidos.",
+    evidence_class: "artifact_provenance_gap",
+    confidence: "not_established",
+    references: ["docs/MEDIATEK_INTEGRATION_GATE.md"]
   },
   {
     gate: "Contrato SLA/DAA/SBC e autenticação",
     status: "Pendente",
-    detail: "Protocolo, credenciais, respostas esperadas e limites de autorização não estão documentados para integração."
+    detail: "Protocolo, credenciais, respostas esperadas e limites de autorização não estão documentados para integração.",
+    evidence_class: "authentication_contract_gap",
+    confidence: "not_established",
+    references: ["docs/MEDIATEK_INTEGRATION_GATE.md"]
   },
   {
     gate: "Transporte BROM e ciclo de sessão",
     status: "Parcial",
-    detail: "BROM é o caminho de recuperação definido para o projeto; transporte ativo, handshake e ciclo de sessão continuam não implementados."
+    detail: "BROM é o caminho de recuperação definido para o projeto; transporte ativo, handshake e ciclo de sessão continuam não implementados.",
+    evidence_class: "maintainer_requirement_and_vendor_public_troubleshooting",
+    confidence: "limited_documentary",
+    references: ["docs/MOTOROLA_OFFICIAL_FLOW.md","https://rsd.motorola.com/cs/servlets/guides?action=viewAllGuides"]
   },
   {
     gate: "Firmware e mapa de partições",
     status: "Parcial",
-    detail: "Inventário ZIP/Scatter/Sparse e CRC podem validar estrutura; autenticidade, canal oficial e plano de escrita não foram aprovados."
+    detail: "Inventário ZIP/Scatter/Sparse e CRC podem validar estrutura; autenticidade, canal oficial e plano de escrita não foram aprovados.",
+    evidence_class: "local_package_structure_inspection",
+    confidence: "structural_only",
+    references: ["docs/ARCHITECTURE.md","docs/MEDIATEK_INTEGRATION_GATE.md"]
   },
   {
     gate: "Falhas e recuperação segura",
     status: "Pendente",
-    detail: "Não existe procedimento autorizado documentado para timeout, desconexão, falha de autenticação ou recuperação de sessão."
+    detail: "Não existe procedimento autorizado documentado para timeout, desconexão, falha de autenticação ou recuperação de sessão.",
+    evidence_class: "failure_recovery_documentation_gap",
+    confidence: "not_established",
+    references: ["docs/MEDIATEK_INTEGRATION_GATE.md"]
   },
   {
     gate: "Testes e controles de release",
     status: "Parcial",
-    detail: "CI cobre diagnósticos e shell desktop; testes ativos em hardware e revisão de operações destrutivas não estão aprovados."
+    detail: "CI cobre diagnósticos e shell desktop; testes ativos em hardware e revisão de operações destrutivas não estão aprovados.",
+    evidence_class: "automated_software_ci_only",
+    confidence: "software_checks_only",
+    references: ["GitHub Actions CI for the repository","docs/MEDIATEK_INTEGRATION_GATE.md"]
   }
 ];
 
@@ -424,6 +448,9 @@ function buildIntegrationEvidenceExport() {
     gate: item.gate,
     status: item.status,
     evidence_basis: item.detail,
+    evidence_class: item.evidence_class,
+    confidence: item.confidence,
+    references: item.references,
     limitations: "Status documental parcial ou ausente não satisfaz o critério e não concede autorização."
   }));
 
@@ -467,5 +494,5 @@ document.querySelector("#export-integration-evidence").addEventListener("click",
   link.href = url;
   link.download = `mediatek-integration-evidence-${date}.json`;
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 });
