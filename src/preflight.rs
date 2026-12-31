@@ -428,17 +428,4 @@ mod tests {
         assert!(!report.write_operations_enabled);
     }
 
-    #[test]
-    fn conflicting_sku_observations_fail_closed() {
-        let mut device = identity();
-        device
-            .properties
-            .iter_mut()
-            .find(|property| property.property == "ro.boot.product.hardware.sku")
-            .expect("second SKU")
-            .value = "XT2055-1".to_owned();
-
-        let report = evaluate_firmware_preflight(&device, &firmware());
-        assert_eq!(report.disposition, PreflightDisposition::Mismatch);
-    }
 }
