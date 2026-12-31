@@ -5,12 +5,11 @@
   "identifier": "com.motog8powerlite.flasher",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://127.0.0.1:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../web/dist"
   },
   "app": {
-    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Moto G8 Power Lite Flasher",
