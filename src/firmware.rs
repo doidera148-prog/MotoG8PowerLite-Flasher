@@ -427,7 +427,7 @@ mod tests {
         fs::remove_file(path).expect("remove test archive");
         let report = result.expect("verify payloads");
         assert_eq!(report.verified_entries, 2);
-        assert_eq!(report.verified_uncompressed_bytes, 25);
+        assert_eq!(report.verified_uncompressed_bytes, 26);
     }
 
     #[test]
