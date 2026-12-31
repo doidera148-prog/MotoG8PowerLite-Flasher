@@ -158,9 +158,7 @@ pub fn inspect_sparse<R: Read>(reader: &mut R) -> Result<SparseImageReport, Spar
             CHUNK_DONT_CARE => 0,
             _ => return Err(SparseParseError::InvalidChunk),
         };
-        if payload_size != expected_payload
-            || (chunk_type == CHUNK_CRC32 && chunk_blocks != 0)
-        {
+        if payload_size != expected_payload || (chunk_type == CHUNK_CRC32 && chunk_blocks != 0) {
             return Err(SparseParseError::InvalidChunk);
         }
 
@@ -241,13 +239,7 @@ mod tests {
 
     #[test]
     fn parses_raw_and_dont_care_chunks_without_expanding() {
-        let image = sparse(
-            &[
-                (0xcac1, 1, vec![0x5a; 4096]),
-                (0xcac3, 2, Vec::new()),
-            ],
-            3,
-        );
+        let image = sparse(&[(0xcac1, 1, vec![0x5a; 4096]), (0xcac3, 2, Vec::new())], 3);
         let report = inspect_sparse(&mut Cursor::new(image)).expect("valid sparse image");
         assert_eq!(report.logical_size, 12_288);
         assert_eq!(report.raw_blocks, 1);
@@ -257,13 +249,7 @@ mod tests {
 
     #[test]
     fn parses_fill_and_crc_chunks() {
-        let image = sparse(
-            &[
-                (0xcac2, 1, vec![1, 2, 3, 4]),
-                (0xcac4, 0, vec![0, 0, 0, 0]),
-            ],
-            1,
-        );
+        let image = sparse(&[(0xcac2, 1, vec![1, 2, 3, 4]), (0xcac4, 0, vec![0, 0, 0, 0])], 1);
         let report = inspect_sparse(&mut Cursor::new(image)).expect("valid fill image");
         assert_eq!(report.fill_blocks, 1);
         assert_eq!(report.crc32_chunks, 1);
