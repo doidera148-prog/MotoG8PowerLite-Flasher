@@ -1,7 +1,10 @@
+import { open } from "@tauri-apps/plugin-dialog";
+
 const invoke = window.__TAURI__?.core?.invoke;
 
 const refreshButton = document.querySelector("#refresh-devices");
 const inspectButton = document.querySelector("#inspect-firmware");
+const selectFirmwareButton = document.querySelector("#select-firmware");
 const deviceState = document.querySelector("#device-state");
 const firmwarePath = document.querySelector("#firmware-path");
 const firmwareResult = document.querySelector("#firmware-result");
@@ -54,6 +57,29 @@ refreshButton.addEventListener("click", async () => {
     showError(deviceState, String(error));
   } finally {
     refreshButton.disabled = false;
+  }
+});
+
+selectFirmwareButton.addEventListener("click", async () => {
+  if (!invoke) return showError(firmwareResult, "A seleção de arquivos está disponível no aplicativo desktop Tauri.");
+  selectFirmwareButton.disabled = true;
+  try {
+    const selected = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Firmware ZIP", extensions: ["zip"] }]
+    });
+    if (typeof selected === "string") {
+      firmwarePath.value = selected;
+      firmwareResult.textContent = "ZIP selecionado. Execute a inspeção para analisar o pacote.";
+      firmwareResult.dataset.state = "idle";
+      sparseResult.textContent = "A análise Sparse ainda não foi executada.";
+      sparseResult.dataset.state = "idle";
+    }
+  } catch (error) {
+    showError(firmwareResult, `Não foi possível abrir o seletor de arquivos: ${String(error)}`);
+  } finally {
+    selectFirmwareButton.disabled = false;
   }
 });
 
