@@ -233,6 +233,26 @@ mod tests {
     }
 
     #[test]
+    fn multiple_mediaTek_devices_keep_independent_stage_classifications() {
+        let product_ids = [0x0003, 0x2000, 0x2001, 0x0003];
+        let stages: Vec<_> = product_ids.into_iter().map(classify_stage).collect();
+
+        assert_eq!(
+            stages,
+            vec![
+                MediaTekUsbStage::BootRomObserved,
+                MediaTekUsbStage::PreloaderObserved,
+                MediaTekUsbStage::Ambiguous,
+                MediaTekUsbStage::BootRomObserved,
+            ]
+        );
+        assert_eq!(
+            classify_observation_state(stages.len(), 0),
+            MediaTekUsbObservationState::DevicesObserved
+        );
+    }
+
+    #[test]
     fn partial_device_descriptor_failure_preserves_readable_devices_and_warning() {
         let collection = collect_readable_device_descriptors(vec![
             (
