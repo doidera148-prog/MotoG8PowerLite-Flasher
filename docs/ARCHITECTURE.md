@@ -143,7 +143,7 @@ References: [LMN Flash README](https://github.com/HikariCalyx/lmnflash/blob/main
 
 The `firmware` module provides `inspect_zip_package(&Path)`. It reads a ZIP package without extracting entries, writing package contents, or executing embedded scripts. The result includes the archive byte size, SHA-256 digest, and an inventory of entry names, compressed/uncompressed sizes, CRC32 values, and directory flags.
 
-Safety bounds are enforced before returning a result: archive size is limited to 8 GiB, entry count to 20,000, each expanded entry to 8 GiB, and aggregate expanded size to 16 GiB. The archive is hashed as a bounded stream; hashing and ZIP metadata inspection use separate read-only file handles. A size change observed between metadata and hashing is rejected.
+Safety bounds are enforced before returning a result: archive size is limited to 8 GiB, entry count to 20,000, each expanded entry to 8 GiB, aggregate expanded size to 16 GiB, and each entry's declared compression ratio to at most 10,000:1. The archive is hashed as a bounded stream and then rewound for ZIP metadata inspection through the same open file handle. A size change observed between the initial file metadata and the completed hash is rejected.
 
 Entry names are untrusted archive metadata and must never be used as output paths. The inspector does not extract entries, validate Motorola signatures, establish package provenance, parse or execute `flashfile.xml`, verify device compatibility, or authorize flashing. SHA-256 identifies the exact bytes inspected; it does not prove authenticity by itself.
 
