@@ -19,7 +19,7 @@ function renderMediaTekUsb(report) {
 
   if (devices.length === 0) {
     const message = "Nenhum dispositivo com VID MediaTek visível na enumeração USB atual. Isso não prova ausência de BROM; estado de energia, cabo, porta e driver podem afetar a enumeração.";
-    mediatekUsbResult.textContent = [message, ...warnings].join("\\n");
+    mediatekUsbResult.textContent = [message, ...warnings].join("\n");
     mediatekUsbResult.dataset.state = warnings.length ? "warning" : "idle";
     return;
   }
