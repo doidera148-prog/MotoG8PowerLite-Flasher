@@ -975,6 +975,38 @@ mod tests {
     }
 
     #[test]
+    fn reports_case_collisions_from_real_zip_inventory() {
+        let report = inspect_test_archive(&[
+            ("Images/Boot.img", b"upper"),
+            ("images/boot.img", b"lower"),
+        ])
+        .expect("inspect archive with case-colliding paths");
+
+        assert_eq!(
+            report.case_insensitive_collisions,
+            vec![vec![
+                "Images/Boot.img".to_owned(),
+                "images/boot.img".to_owned()
+            ]]
+        );
+    }
+
+    #[test]
+    fn scatter_resolution_does_not_fall_back_to_case_insensitive_match() {
+        let scatter = b"platform: MT6765\\nproject: blackjack_64\\nstorage: EMMC\\n- partition_index: SYS0\\n  partition_name: boot_a\\n  file_name: boot.img\\n  is_download: true\\n  type: NORMAL_ROM\\n";
+        let report = inspect_test_archive(&[
+            ("MT6765_Android_scatter.txt", scatter),
+            ("Boot.img", b"different case"),
+        ])
+        .expect("inspect case-mismatched Scatter reference");
+        let scatter_report = report.scatter.expect("scatter report");
+
+        assert!(scatter_report.present_files.is_empty());
+        assert_eq!(scatter_report.missing_files, ["boot.img"]);
+        assert_eq!(report.case_insensitive_collisions.len(), 0);
+    }
+
+    #[test]
     fn accepts_compression_ratio_at_or_below_limit() {
         assert!(validate_entry_sizes(1, MAX_COMPRESSION_RATIO).is_ok());
     }
