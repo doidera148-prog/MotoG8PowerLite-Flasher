@@ -125,6 +125,7 @@ mod tests {
         // Other MediaTek product IDs deliberately remain ambiguous until
         // there is authoritative, device-specific descriptor evidence.
         assert_eq!(classify_stage(0x2001), MediaTekUsbStage::Ambiguous);
+    }
 
     #[test]
     fn partial_configuration_failure_preserves_other_interfaces_and_warning() {
@@ -144,10 +145,7 @@ mod tests {
         ]);
 
         assert_eq!(interfaces, vec![interface]);
-        assert_eq!(
-            warnings,
-            vec!["Não foi possível ler a configuração USB 1."]
-        );
+        assert_eq!(warnings, vec!["Não foi possível ler a configuração USB 1."]);
     }
 
     #[test]
@@ -157,6 +155,5 @@ mod tests {
 
         assert!(interfaces.is_empty());
         assert_eq!(warnings.len(), 2);
-    }
     }
 }
