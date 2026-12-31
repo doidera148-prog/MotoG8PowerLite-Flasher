@@ -11,7 +11,9 @@ The current official download/support documentation lists Windows 10 (64-bit) an
 - a separate model-selection path where product/model are selected and additional selectors such as HW code, SIM count, or target country may be requested;
 - an alternate powered-off rescue path, without publicly documenting its low-level USB protocol.
 
-The official documentation explicitly warns that not all features are available on every device. It instructs users to connect the device to determine whether the service supports it. Consequently, general support for Motorola phones is not evidence that the exact XT2055-2 / `blackjack_64` variant has an available rescue package or supported recovery path.
+The official documentation explicitly warns that not all features are available on every device. For phones, it documents Fastboot Connection and a separate manual Model Selection path. The manual path asks for Product Name and Model Name; when no matching ROM is found, it may request HW Code, SIM count, or target country. Consequently, general support for Motorola phones is not evidence that the exact XT2055-2 / `blackjack_64` variant has an available rescue package or supported recovery path.
+
+The current Brazilian support article was rechecked on 2026-12-31. It continues to document Software Fix for Windows 10 or later and the two phone rescue paths above. It does not publish a model-specific XT2055-2 eligibility list or a third-party authorization interface.
 
 ## What is not publicly established
 
@@ -35,6 +37,23 @@ The official documentation also does not establish that its powered-off recovery
 For this project, the known handset reports model SKU XT2055-2, codename `blackjack`, platform MT6765, and a locked bootloader. The investigated local package reports Scatter project `blackjack_64` and matching metadata, but it has no `flashfile.xml`. These observations are useful for read-only inventory only. They do not prove Software Fix catalog eligibility, Motorola authentication, or safe write compatibility.
 
 No authentication request, firmware download from a vendor service, bootloader unlock, partition write, erase, or format is performed by the application.
+
+## Safe manual eligibility check for XT2055-2
+
+The desktop UI now directs the maintainer to verify catalog availability inside the official Software Fix client, without automating the client or making a service request from this application:
+
+1. On Windows 10/11, install Software Fix only from the official Lenovo/Motorola download page.
+2. Open **Rescue → Phones → Model Selection** and select the exact Moto G(8) Power Lite / XT2055-2 model if it is offered.
+3. If the client requests HW Code, SIM count, or destination country, enter only values independently confirmed by the handset or authoritative documentation. The Android `dsds` property is not an official HW Code, and the maintainer's current physical location is not evidence of the phone's original sales country/channel.
+4. Record only non-sensitive result fields: exact model, whether a matching ROM is offered, firmware build/version, HW Code, and country/channel shown by the official client.
+5. Stop before **Download** or **Rescue** on the working handset. Do not share IMEI, serial number, account credentials, tokens, raw responses, or signed download URLs.
+
+A catalog match is evidence of availability in that official client session only. It is not proof that the local ZIP has the same bytes, that its signature is trusted, that this application is authorized to write it, or that every partition operation is safe. The project remains read-only. A future write-capable design still requires a documented public vendor SDK/API or written authorization with explicit semantics; the official client's user-facing workflow cannot be treated as an API contract.
+
+Official references:
+- [Lenovo/Motorola Software Fix guide (Brazil)](https://support.lenovo.com/br/pt/solutions/ht102605)
+- [Official Software Fix download](https://support.lenovo.com/us/en/downloads/DS101291)
+- [Software Fix guide (English)](https://support.lenovo.com/us/en/solutions/ht102605)
 
 ## Official references
 
