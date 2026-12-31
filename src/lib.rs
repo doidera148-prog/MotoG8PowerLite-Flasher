@@ -470,8 +470,8 @@ mod tests {
     #[test]
     fn identity_command_uses_only_fixed_getprop_arguments() {
         assert_eq!(
-            identity_command_args("TEST-SERIAL", "ro.product.model"),
-            ["-s", "TEST-SERIAL", "shell", "getprop", "ro.product.model"]
+            identity_command_args("TEST-SERIAL", "ro.product.device"),
+            ["-s", "TEST-SERIAL", "shell", "getprop", "ro.product.device"]
         );
         assert_eq!(
             IDENTITY_PROPERTIES,
