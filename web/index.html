@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10151d">
+  <title>Moto G8 Power Lite Flasher</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">M</div>
+      <div>
+        <p class="eyebrow">XT2055-2 · BLACKJACK</p>
+        <h1>Moto G8 Power Lite Flasher</h1>
+        <p class="subtitle">Diagnóstico e preparação de firmware</p>
+      </div>
+      <span class="status-pill">Modo somente leitura</span>
+    </header>
+
+    <section class="panel">
+      <div class="section-heading">
+        <div><p class="eyebrow">01 / DISPOSITIVO</p><h2>Conexão USB</h2></div>
+        <button id="refresh-devices" class="button secondary">Verificar dispositivo</button>
+      </div>
+      <div id="device-state" class="empty-state" role="status">Aguardando verificação do dispositivo.</div>
+      <p class="hint">A detecção utiliza apenas <code>adb devices -l</code> e <code>fastboot devices</code>. Números de série não são exibidos.</p>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading">
+        <div><p class="eyebrow">02 / FIRMWARE</p><h2>Inspecionar pacote</h2></div>
+      </div>
+      <label for="firmware-path">Caminho local do firmware ZIP</label>
+      <div class="path-row">
+        <input id="firmware-path" type="text" autocomplete="off" spellcheck="false" placeholder="/home/usuario/Downloads/firmware.zip">
+        <button id="inspect-firmware" class="button primary">Inspecionar</button>
+      </div>
+      <p class="hint">O arquivo permanece no computador. A inspeção não extrai arquivos, executa scripts ou envia o firmware à internet.</p>
+      <div id="firmware-result" class="result empty-state" role="status">Nenhum pacote inspecionado.</div>
+    </section>
+
+    <section class="safety-note">
+      <strong>Proteção ativa</strong>
+      <p>Esta versão não oferece flash, desbloqueio, erase, formatação nem envio de assinatura. A autenticação oficial Motorola ainda precisa ser identificada e validada para o XT2055-2.</p>
+    </section>
+    <footer>Projeto open-source · GPL-3.0 · Dados e firmware permanecem locais</footer>
+  </main>
+</body>
+</html>
