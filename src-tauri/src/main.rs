@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::path::PathBuf;
-use xt2055_diagnostics::firmware::inspect_zip_package;
+use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package};
 use xt2055_diagnostics::{discover_devices as discover, AdbState};
 
 #[derive(Serialize)]
@@ -25,6 +25,22 @@ struct FirmwareSummary {
     downloadable_images_missing: usize,
     authenticity: &'static str,
     write_operations_enabled: bool,
+}
+
+#[derive(Serialize)]
+struct SparseEntrySummary {
+    name: String,
+    present: bool,
+    format: Option<&'static str>,
+    block_size: Option<u32>,
+    total_blocks: Option<u32>,
+    logical_size: Option<u64>,
+    raw_chunks: Option<u32>,
+    raw_blocks: Option<u64>,
+    fill_chunks: Option<u32>,
+    fill_blocks: Option<u64>,
+    dont_care_chunks: Option<u32>,
+    dont_care_blocks: Option<u64>,
 }
 
 #[tauri::command]
@@ -122,9 +138,42 @@ async fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
     .map_err(|_| "Falha interna durante a inspeção do firmware.".to_owned())?
 }
 
+#[tauri::command]
+async fn inspect_sparse_images(path: String) -> Result<Vec<SparseEntrySummary>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let firmware_path = PathBuf::from(path);
+        if !firmware_path.is_file() {
+            return Err("O caminho informado não é um arquivo regular.".to_owned());
+        }
+
+        let reports = inspect_xt2055_sparse_entries(&firmware_path)
+            .map_err(|_| "Falha ao analisar as imagens Sparse selecionadas. Verifique o ZIP e a integridade das entradas.".to_owned())?;
+
+        Ok(reports.into_iter().map(|entry| {
+            let report = entry.report;
+            SparseEntrySummary {
+                name: entry.name,
+                present: entry.present,
+                format: report.as_ref().map(|_| "Android Sparse v1.0"),
+                block_size: report.as_ref().map(|item| item.block_size),
+                total_blocks: report.as_ref().map(|item| item.total_blocks),
+                logical_size: report.as_ref().map(|item| item.logical_size),
+                raw_chunks: report.as_ref().map(|item| item.raw_chunks),
+                raw_blocks: report.as_ref().map(|item| item.raw_blocks),
+                fill_chunks: report.as_ref().map(|item| item.fill_chunks),
+                fill_blocks: report.as_ref().map(|item| item.fill_blocks),
+                dont_care_chunks: report.as_ref().map(|item| item.dont_care_chunks),
+                dont_care_blocks: report.as_ref().map(|item| item.dont_care_blocks),
+            }
+        }).collect())
+    })
+    .await
+    .map_err(|_| "Falha interna durante a análise Sparse.".to_owned())?
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![discover_devices, inspect_firmware])
+        .invoke_handler(tauri::generate_handler![discover_devices, inspect_firmware, inspect_sparse_images])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
 }
