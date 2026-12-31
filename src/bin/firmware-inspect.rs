@@ -1,26 +1,38 @@
 //! Read-only command-line firmware ZIP inventory.
 //!
-//! This binary reports archive metadata and Scatter references. It never invokes
-//! ADB/Fastboot, executes package scripts, extracts entries, or writes to a device.
+//! This binary reports archive metadata and Scatter references. Its optional payload
+//! verification streams ZIP entries to EOF without extracting or writing them. It never
+//! invokes ADB/Fastboot, executes package scripts, or writes to a device.
 
 use std::env;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
-use xt2055_diagnostics::firmware::inspect_zip_package;
+use xt2055_diagnostics::firmware::{inspect_zip_package, verify_zip_payload};
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1);
-    let archive_path = args.next().ok_or_else(|| {
+    let first = args.next().ok_or_else(|| {
         io::Error::new(
             ErrorKind::InvalidInput,
-            "usage: firmware-inspect <firmware.zip>",
+            "usage: firmware-inspect [--verify-payload] <firmware.zip>",
         )
     })?;
+    let verify_payload = first == "--verify-payload";
+    let archive_path = if verify_payload {
+        args.next().ok_or_else(|| {
+            io::Error::new(
+                ErrorKind::InvalidInput,
+                "missing firmware ZIP path after --verify-payload",
+            )
+        })?
+    } else {
+        first
+    };
     if args.next().is_some() {
         return Err(io::Error::new(
             ErrorKind::InvalidInput,
-            "expected exactly one firmware ZIP path",
+            "expected [--verify-payload] and exactly one firmware ZIP path",
         )
         .into());
     }
@@ -120,6 +132,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!(
         "This report does not verify Motorola authenticity, authorization, or flash compatibility."
     );
+
+    if verify_payload {
+        println!();
+        println!("Streaming ZIP payload integrity verification (read-only)");
+        println!("This may take several minutes and perform substantial disk I/O.");
+        let verification = verify_zip_payload(path).map_err(|error| {
+            io::Error::other(format!("firmware payload verification failed: {error:?}"))
+        })?;
+        println!("Payload entries verified: {}", verification.verified_entries);
+        println!(
+            "Expanded payload bytes verified: {}",
+            verification.verified_uncompressed_bytes
+        );
+        println!("ZIP CRC-32 and declared expanded sizes matched.");
+        println!("This does not verify Motorola authenticity or device compatibility.");
+    }
 
     Ok(())
 }
