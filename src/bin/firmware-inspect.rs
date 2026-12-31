@@ -1,42 +1,65 @@
-//! Read-only command-line firmware ZIP inventory.
+//! Read-only command-line firmware inventory and optional device preflight.
 //!
-//! This binary reports archive metadata and Scatter references. Its optional payload
-//! verification streams ZIP entries to EOF without extracting or writing them. It never
-//! invokes ADB/Fastboot, executes package scripts, or writes to a device.
+//! Package payload verification streams ZIP entries without extracting them.
+//! Device preflight uses only ADB discovery and allowlisted getprop queries.
+//! No package script is executed and no device write operation is available.
 
 use std::env;
+use std::ffi::OsString;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use xt2055_diagnostics::firmware::{inspect_zip_package, verify_zip_payload};
+use xt2055_diagnostics::preflight::evaluate_firmware_preflight;
+use xt2055_diagnostics::{discover_adb_devices, read_device_identity, select_adb_device};
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = env::args_os().skip(1);
-    let first = args.next().ok_or_else(|| {
-        io::Error::new(
-            ErrorKind::InvalidInput,
-            "usage: firmware-inspect [--verify-payload] <firmware.zip>",
-        )
-    })?;
-    let verify_payload = first == "--verify-payload";
-    let archive_path = if verify_payload {
-        args.next().ok_or_else(|| {
-            io::Error::new(
+fn parse_args() -> Result<(bool, bool, OsString), io::Error> {
+    let mut verify_payload = false;
+    let mut preflight = false;
+    let mut archive_path = None;
+
+    for argument in env::args_os().skip(1) {
+        if argument == "--verify-payload" {
+            if verify_payload {
+                return Err(io::Error::new(
+                    ErrorKind::InvalidInput,
+                    "duplicate --verify-payload option",
+                ));
+            }
+            verify_payload = true;
+        } else if argument == "--preflight" {
+            if preflight {
+                return Err(io::Error::new(
+                    ErrorKind::InvalidInput,
+                    "duplicate --preflight option",
+                ));
+            }
+            preflight = true;
+        } else if argument.to_string_lossy().starts_with("--") {
+            return Err(io::Error::new(
                 ErrorKind::InvalidInput,
-                "missing firmware ZIP path after --verify-payload",
-            )
-        })?
-    } else {
-        first
-    };
-    if args.next().is_some() {
-        return Err(io::Error::new(
-            ErrorKind::InvalidInput,
-            "expected [--verify-payload] and exactly one firmware ZIP path",
-        )
-        .into());
+                "unknown option; usage: firmware-inspect [--verify-payload] [--preflight] <firmware.zip>",
+            ));
+        } else if archive_path.replace(argument).is_some() {
+            return Err(io::Error::new(
+                ErrorKind::InvalidInput,
+                "expected exactly one firmware ZIP path",
+            ));
+        }
     }
 
+    let archive_path = archive_path.ok_or_else(|| {
+        io::Error::new(
+            ErrorKind::InvalidInput,
+            "usage: firmware-inspect [--verify-payload] [--preflight] <firmware.zip>",
+        )
+    })?;
+
+    Ok((verify_payload, preflight, archive_path))
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let (verify_payload, preflight, archive_path) = parse_args()?;
     let path = Path::new(&archive_path);
     let report = inspect_zip_package(path)
         .map_err(|error| io::Error::other(format!("firmware inspection failed: {error:?}")))?;
@@ -69,8 +92,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         None => println!("Motorola Fastboot signature artifact: not found"),
     }
 
-    if let Some(scatter) = report.scatter {
-        let manifest = scatter.manifest;
+    if let Some(scatter) = report.scatter.as_ref() {
+        let manifest = &scatter.manifest;
         println!();
         println!("MediaTek Scatter metadata (untrusted package data)");
         println!(
@@ -118,20 +141,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         println!("MediaTek Scatter: not found");
     }
 
-    if let Some(flashfile) = report.flashfile {
+    if let Some(flashfile) = report.flashfile.as_ref() {
         println!();
         println!("flashfile.xml metadata (untrusted package data)");
         println!("References found: {}", flashfile.present_files.len());
         println!("References missing: {}", flashfile.missing_files.len());
     }
-
-    println!();
-    println!("No archive entries were extracted or executed.");
-    println!("No device was contacted or modified.");
-    println!("The signature artifact is only inventoried; it is never sent to a device.");
-    println!(
-        "This report does not verify Motorola authenticity, authorization, or flash compatibility."
-    );
 
     if verify_payload {
         println!();
@@ -151,6 +166,52 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         println!("ZIP CRC-32 and declared expanded sizes matched.");
         println!("This does not verify Motorola authenticity or device compatibility.");
     }
+
+    if preflight {
+        println!();
+        println!("Device/firmware preflight (read-only)");
+        let devices = discover_adb_devices()
+            .map_err(|error| io::Error::other(format!("ADB discovery failed: {error:?}")))?;
+        if devices.len() != 1 {
+            return Err(io::Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "preflight requires exactly one ADB-visible device; found {}",
+                    devices.len()
+                ),
+            )
+            .into());
+        }
+        let selected = select_adb_device(&devices[0]).map_err(|error| {
+            io::Error::other(format!("ADB device is not eligible for identity reading: {error:?}"))
+        })?;
+        let identity = read_device_identity(&selected)
+            .map_err(|error| io::Error::other(format!("device identity read failed: {error:?}")))?;
+        let assessment = evaluate_firmware_preflight(&identity, &report);
+
+        println!("Metadata assessment: {:?}", assessment.disposition);
+        for check in &assessment.checks {
+            println!("[{:?}] {}", check.status, check.name);
+            println!("  Expected: {}", check.expected);
+            println!(
+                "  Observed: {}",
+                check.observed.as_deref().unwrap_or("not available")
+            );
+            println!("  Detail: {}", check.detail);
+        }
+        println!(
+            "Write operations enabled: {}",
+            assessment.write_operations_enabled
+        );
+        println!(
+            "A metadata match does not establish Motorola authenticity, authorization, or flash safety."
+        );
+    }
+
+    println!();
+    println!("No archive entries were extracted or executed.");
+    println!("No device write operation was performed.");
+    println!("The signature artifact is never sent to a device.");
 
     Ok(())
 }
