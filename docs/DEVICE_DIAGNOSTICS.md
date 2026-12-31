@@ -27,11 +27,13 @@ adb devices -l
 
 Expected result: one device with state `device`. If the state is `unauthorized`, unlock the phone and review the authorization prompt. If no device appears, check the cable, USB port, platform-tools installation, and the appropriate OS USB driver/udev configuration.
 
-The project library runs this read-only enumeration command and exposes a fixed allowlist of ADB identity-property queries for an explicitly selected, authorized device. The collected values are observations reported by Android; they do not by themselves establish cryptographic hardware identity or firmware compatibility.
+The Rust library runs this read-only enumeration command. Identity collection requires an explicitly selected ADB entry in the normal `device` state. Fastboot, unauthorized, offline, recovery, sideload, bootloader, and unknown states are rejected before any identity command is run.
 
 ## Capture identity manually (read-only)
 
-The Rust library also collects a fixed allowlist of identity and boot-state properties through individual `adb -s <serial> shell getprop <property>` invocations. It does not accept caller-supplied property names or arbitrary shell commands. The collection includes model/product/board identifiers, reported hardware SKU, build fingerprint, Android release/security patch, bootloader version, and OS-reported boot lock properties. It stops on command failure or timeout and preserves empty values as empty observations.
+The Rust library exposes a typed selection step followed by identity collection. The selected-device value retains a private serial, and the identity function does not accept a caller-provided serial, property name, or arbitrary shell command.
+
+The library collects a fixed allowlist of identity and boot-state properties through individual `adb -s <serial> shell getprop <property>` invocations. The collection includes model/product/board identifiers, reported hardware SKU, build fingerprint, Android release/security patch, bootloader version, and OS-reported boot lock properties. It stops on command failure or timeout and preserves empty values as empty observations.
 
 Use the manual commands below only when independently reproducing or checking the library's observations.
 
