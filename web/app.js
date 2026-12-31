@@ -49,7 +49,7 @@ function renderMediaTekUsb(report) {
   renderMediaTekUsbHistory();
 
   if (devices.length === 0) {
-    mediatekUsbResult.textContent = [summary, ...warnings].join("\\n");
+    mediatekUsbResult.textContent = [summary, ...warnings].join("\n");
     mediatekUsbResult.dataset.state = warnings.length ? "warning" : "idle";
     return;
   }
@@ -78,7 +78,7 @@ function renderMediaTekUsb(report) {
     mediatekUsbResult.append(warningList);
   }
   mediatekUsbResult.dataset.state = warnings.length ? "warning" : "success";
-  mediatekUsbResult.prepend(document.createTextNode(summary + "\\n"));
+  mediatekUsbResult.prepend(document.createTextNode(summary + "\n"));
 }
 
 mediatekUsbButton.addEventListener("click", async () => {
