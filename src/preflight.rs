@@ -71,40 +71,6 @@ fn add_exact_check(
     });
 }
 
-fn add_multi_property_check(
-    checks: &mut Vec<PreflightCheck>,
-    name: &str,
-    properties: &[&str],
-    expected: &str,
-    detail: &str,
-    identity: &DeviceIdentity,
-) {
-    let values = property_values(identity, properties);
-    let observed = if values.is_empty() {
-        None
-    } else {
-        Some(values.join(" | "))
-    };
-    let status = match &observed {
-        Some(_)
-            if values
-                .iter()
-                .all(|value| value.eq_ignore_ascii_case(expected)) =>
-        {
-            CheckStatus::Match
-        }
-        Some(_) => CheckStatus::Mismatch,
-        None => CheckStatus::Unknown,
-    };
-    checks.push(PreflightCheck {
-        name: name.to_owned(),
-        status,
-        expected: expected.to_owned(),
-        observed,
-        detail: detail.to_owned(),
-    });
-}
-
 fn add_information(
     checks: &mut Vec<PreflightCheck>,
     name: &str,
@@ -150,13 +116,14 @@ pub fn evaluate_firmware_preflight(
             .map(|value| (*value).to_owned()),
         "Product codename expected for the target variant.",
     );
-    add_multi_property_check(
+    add_exact_check(
         &mut checks,
         "Hardware SKU",
-        &["ro.boot.hardware.sku", "ro.boot.product.hardware.sku"],
         "XT2055-2",
-        "Every non-empty reported SKU must match the target variant.",
-        identity,
+        property_values(identity, &["ro.boot.hardware.sku"])
+            .first()
+            .map(|value| (*value).to_owned()),
+        "Hardware SKU reported by ro.boot.hardware.sku; the product.hardware.sku property is not treated as the model SKU.",
     );
     add_exact_check(
         &mut checks,
@@ -359,7 +326,7 @@ mod tests {
                 },
                 PropertyObservation {
                     property: "ro.boot.product.hardware.sku",
-                    value: "XT2055-2".to_owned(),
+                    value: "dsds".to_owned(),
                 },
                 PropertyObservation {
                     property: "ro.board.platform",
