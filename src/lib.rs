@@ -261,7 +261,11 @@ fn parse_adb_devices(output: &str) -> Result<Vec<DetectedDevice>, ToolError> {
 fn parse_fastboot_devices(output: &str) -> Result<Vec<DetectedDevice>, ToolError> {
     let mut devices = Vec::new();
 
-    for line in output.lines().map(str::trim).filter(|line| !line.is_empty()) {
+    for line in output
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
         let mut fields = line.split_whitespace();
         let Some(serial) = fields.next() else {
             continue;
