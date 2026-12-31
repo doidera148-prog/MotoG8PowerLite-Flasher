@@ -8,7 +8,7 @@ This is an initial direction, not a claim that a complete application scaffold o
 
 ## Current desktop shell
 
-The Tauri 2 shell lives in `src-tauri/`; the presentation layer is plain HTML/CSS/JavaScript under `web/`, built with Vite. Its invoke surface is intentionally limited to `discover_devices`, `inspect_firmware`, `verify_firmware_payload`, `inspect_sparse_images`, and `inspect_preflight`. The Sparse inspector reads only three fixed image names and applies the same archive, entry-count, expanded-size, compression-ratio, and path-name bounds as the ZIP inspector. No shell plugin or filesystem plugin is enabled. The firmware path is supplied explicitly by the user and is only opened by the existing bounded ZIP inspector. Device serials are not returned to the UI.
+The Tauri 2 shell lives in `src-tauri/`; the presentation layer is plain HTML/CSS/JavaScript under `web/`, built with Vite. Its invoke surface is intentionally limited to `discover_devices`, `inspect_mediatek_usb`, `inspect_firmware`, `verify_firmware_payload`, `inspect_sparse_images`, and `inspect_preflight`. The MediaTek observer enumerates VID/PID and interface descriptors only; it does not open device handles, claim interfaces, read USB serial strings, or send transfers. Only the AOSP-documented `0E8D:2000` pair is labeled Preloader; other MediaTek IDs remain ambiguous and no BROM PID is inferred. The Sparse inspector reads only three fixed image names and applies the same archive, entry-count, expanded-size, compression-ratio, and path-name bounds as the ZIP inspector. No shell plugin or filesystem plugin is enabled. The firmware path is supplied explicitly by the user and is only opened by the existing bounded ZIP inspector. Device serials are not returned to the UI.
 
 The `inspect_preflight` command runs in a blocking worker and follows a fail-closed transport-selection sequence. It validates the user-selected path, then prefers exactly one ADB device in the normal authorized `device` state and collects the six fixed identity properties. If ADB reports no devices, it accepts exactly one Fastboot device and reads only `product` and `unlocked`; a Fastboot-only report is always incomplete because it cannot establish the XT2055-2 hardware SKU. Multiple ADB devices, unauthorized ADB, multiple Fastboot devices, identity collection failures, and package inspection failures stop the workflow rather than choosing arbitrarily. The command returns typed check summaries without exposing the device serial.
 
@@ -84,7 +84,7 @@ Windows and Linux are intended targets. ADB/Fastboot availability and device acc
 
 The desktop CI validates the Tauri frontend/backend on both Ubuntu and Windows. Windows validation is required because the official Software Fix client is documented for Windows 10/11; it does not mean the private client is embedded, automated, or authenticated by this application. The evidence and integration boundary are recorded in [MOTOROLA_OFFICIAL_FLOW.md](MOTOROLA_OFFICIAL_FLOW.md).
 
-The official Motorola/Lenovo Software Fix documentation identifies Windows 10 or later as its PC platform. For phones, its documented rescue workflow connects through Fastboot; it also describes a powered-off rescue path with manual firmware selection. That documentation does not identify the low-level protocol for the powered-off path, nor does it prove XT2055-2 support. We must not label that path BROM, Preloader, SP Flash Tool, or any other transport without device-specific evidence.
+Motorola's first-party RSD/LMST troubleshooting portal explicitly documents BROM connection failures and missing Preloader COM ports in MTK phone-service diagnostics. This establishes that BROM/Preloader communication exists in Motorola's official service tooling, but it does not publish the complete DA/authentication protocol or a per-SKU XT2055-2 recipe. For this project, the maintainer confirms that ordinary Fastboot is not the XT2055-2 firmware-update path; Fastboot remains diagnostic-only. The MediaTek USB observer is passive and must not infer BROM from an unknown VID/PID. Exact service eligibility and any active integration remain unverified.
 
 The project should reproduce the official workflow's safety properties and observable stages where possible, but must not impersonate Motorola services, extract credentials, bypass authentication, or reuse proprietary components without authorization.
 
@@ -98,8 +98,9 @@ Reference: [Lenovo/Motorola Software Fix instructions](https://support.lenovo.co
 4. Add device identity parsing and fixture coverage.
 5. Add safe firmware package inspection.
 6. Add source-backed compatibility rules for verified variants.
-7. Investigate whether an officially authorized recovery workflow exists for XT2055-2, including exact package provenance and transport requirements.
-8. Reassess whether any write operation can be safely supported.
+7. Keep the MediaTek USB observer passive and improve its error/observation model without guessing BROM identifiers or sending USB transfers.
+8. Establish exact XT2055-2 service eligibility, DA provenance, authentication semantics, and an authorized integration boundary before considering any active BROM session.
+9. Reassess whether any write operation can be safely supported.
 
 ## Implemented read-only identity collection
 
