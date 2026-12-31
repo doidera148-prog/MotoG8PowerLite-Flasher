@@ -26,6 +26,23 @@ fn main() {
         fs::write(&icon_path, ICON_PNG).expect("write placeholder Tauri icon");
     }
 
+    let ico_path = icon_dir.join("icon.ico");
+    if !ico_path.exists() {
+        // Windows resource generation requires an ICO. PNG payloads inside ICO
+        // containers are supported by modern Windows versions.
+        let png = fs::read(&icon_path).expect("read Tauri PNG icon");
+        let image_size = u32::try_from(png.len()).expect("PNG icon fits in ICO size field");
+        let mut ico = Vec::with_capacity(22 + png.len());
+        ico.extend_from_slice(&[0, 0, 1, 0, 1, 0]);
+        ico.extend_from_slice(&[32, 32, 0, 0]);
+        ico.extend_from_slice(&1_u16.to_le_bytes());
+        ico.extend_from_slice(&32_u16.to_le_bytes());
+        ico.extend_from_slice(&image_size.to_le_bytes());
+        ico.extend_from_slice(&22_u32.to_le_bytes());
+        ico.extend_from_slice(&png);
+        fs::write(&ico_path, ico).expect("write placeholder Windows ICO icon");
+    }
+
     println!("cargo:rerun-if-changed=build.rs");
 
     tauri_build::build();
