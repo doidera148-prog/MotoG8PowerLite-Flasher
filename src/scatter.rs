@@ -308,7 +308,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_partition_index() {
-        let input = b"- partition_index: \\n  partition_name: boot\\n  file_name: boot.img\\n  is_download: true\\n";
+        let input = b"- partition_index: \n  partition_name: boot\n  file_name: boot.img\n  is_download: true\n";
         assert_eq!(parse_scatter(input), Err(ScatterParseError::MalformedPartition));
     }
 
