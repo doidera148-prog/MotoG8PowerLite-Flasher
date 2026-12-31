@@ -233,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn multiple_mediaTek_devices_keep_independent_stage_classifications() {
+    fn multiple_mediatek_devices_keep_independent_stage_classifications() {
         let product_ids = [0x0003, 0x2000, 0x2001, 0x0003];
         let stages: Vec<_> = product_ids.into_iter().map(classify_stage).collect();
 
