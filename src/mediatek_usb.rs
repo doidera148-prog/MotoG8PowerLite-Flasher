@@ -82,8 +82,8 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
             continue;
         }
 
-        let configurations = (0..readable.descriptor.num_configurations)
-            .map(|configuration_index| {
+        let configurations =
+            (0..readable.descriptor.num_configurations).map(|configuration_index| {
                 let device = &readable.device;
                 let interfaces = device
                     .config_descriptor(configuration_index)
