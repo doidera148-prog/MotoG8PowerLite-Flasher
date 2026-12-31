@@ -1,6 +1,5 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-
-const invoke = window.__TAURI__?.core?.invoke;
 
 const refreshButton = document.querySelector("#refresh-devices");
 const inspectButton = document.querySelector("#inspect-firmware");
@@ -44,7 +43,7 @@ function renderFirmware(report) {
 }
 
 refreshButton.addEventListener("click", async () => {
-  if (!invoke) return showError(deviceState, "A interface precisa ser iniciada pelo aplicativo desktop Tauri.");
+  if (!isTauri()) return showError(deviceState, "A interface precisa ser iniciada pelo aplicativo desktop Tauri.");
   refreshButton.disabled = true;
   deviceState.textContent = "Consultando ADB e Fastboot…";
   try {
@@ -63,7 +62,7 @@ refreshButton.addEventListener("click", async () => {
 });
 
 selectFirmwareButton.addEventListener("click", async () => {
-  if (!invoke) return showError(firmwareResult, "A seleção de arquivos está disponível no aplicativo desktop Tauri.");
+  if (!isTauri()) return showError(firmwareResult, "A seleção de arquivos está disponível no aplicativo desktop Tauri.");
   selectFirmwareButton.disabled = true;
   try {
     const selected = await open({
@@ -88,7 +87,7 @@ selectFirmwareButton.addEventListener("click", async () => {
 });
 
 inspectButton.addEventListener("click", async () => {
-  if (!invoke) return showError(firmwareResult, "A inspeção local está disponível no aplicativo desktop Tauri.");
+  if (!isTauri()) return showError(firmwareResult, "A inspeção local está disponível no aplicativo desktop Tauri.");
   const path = firmwarePath.value.trim();
   if (!path) return showError(firmwareResult, "Informe o caminho do arquivo ZIP.");
   inspectButton.disabled = true;
@@ -152,7 +151,7 @@ function renderSparse(entries) {
 }
 
 sparseButton.addEventListener("click", async () => {
-  if (!invoke) return showError(sparseResult, "A análise está disponível no aplicativo desktop Tauri.");
+  if (!isTauri()) return showError(sparseResult, "A análise está disponível no aplicativo desktop Tauri.");
   const path = firmwarePath.value.trim();
   if (!path) return showError(sparseResult, "Inspecione ou informe primeiro o caminho do firmware ZIP.");
   sparseButton.disabled = true;
@@ -192,7 +191,7 @@ function renderPreflight(report) {
 }
 
 preflightButton.addEventListener("click", async () => {
-  if (!invoke) return showError(preflightResult, "O preflight está disponível no aplicativo desktop Tauri.");
+  if (!isTauri()) return showError(preflightResult, "O preflight está disponível no aplicativo desktop Tauri.");
   const path = firmwarePath.value.trim();
   if (!path) return showError(preflightResult, "Selecione ou informe primeiro o caminho do firmware ZIP.");
   preflightButton.disabled = true;
