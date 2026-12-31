@@ -364,10 +364,8 @@ pub fn select_adb_device(device: &DetectedDevice) -> Result<SelectedAdbDevice, T
 pub fn read_device_identity(device: &SelectedAdbDevice) -> Result<DeviceIdentity, ToolError> {
     let mut properties = Vec::with_capacity(IDENTITY_PROPERTIES.len());
     for property in IDENTITY_PROPERTIES {
-        let (status, stdout, stderr) = run_fixed_command(
-            "adb",
-            &["-s", &device.serial, "shell", "getprop", property],
-        )?;
+        let (status, stdout, stderr) =
+            run_fixed_command("adb", &["-s", &device.serial, "shell", "getprop", property])?;
         ensure_success("adb", status, stderr)?;
         properties.push(PropertyObservation {
             property,
