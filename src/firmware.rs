@@ -293,14 +293,15 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
     })
 }
 
-
 /// Verify every non-directory ZIP payload by streaming it to EOF.
 ///
 /// The ZIP reader checks each entry's CRC-32 when EOF is reached. Data is discarded
 /// in a fixed-size buffer: no archive entry is extracted or retained in memory.
 /// This is intentionally separate from `inspect_zip_package`, because a full pass
 /// can consume substantial CPU and I/O on multi-gigabyte firmware packages.
-pub fn verify_zip_payload(path: &Path) -> Result<FirmwarePayloadVerification, FirmwareInspectionError> {
+pub fn verify_zip_payload(
+    path: &Path,
+) -> Result<FirmwarePayloadVerification, FirmwareInspectionError> {
     let file = File::open(path).map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
     let archive_size = file
         .metadata()
@@ -372,7 +373,8 @@ pub fn verify_zip_payload(path: &Path) -> Result<FirmwarePayloadVerification, Fi
 mod tests {
     use super::{
         inspect_zip_package, sha256_reader, validate_entry_name, validate_entry_sizes,
-        verify_zip_payload, FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
+        verify_zip_payload, FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO,
+        MAX_FLASHFILE_XML_BYTES,
     };
     use std::fs::{self, File};
     use std::io::{Cursor, Write};
@@ -406,7 +408,6 @@ mod tests {
         result
     }
 
-
     #[test]
     fn verifies_all_payloads_without_extracting_them() {
         let id = NEXT_ARCHIVE_ID.fetch_add(1, Ordering::Relaxed);
@@ -419,7 +420,9 @@ mod tests {
         let options = FileOptions::default().compression_method(CompressionMethod::Stored);
         writer.start_file("boot.img", options).expect("start entry");
         writer.write_all(b"boot payload").expect("write entry");
-        writer.start_file("system.img", options).expect("start entry");
+        writer
+            .start_file("system.img", options)
+            .expect("start entry");
         writer.write_all(b"system payload").expect("write entry");
         writer.finish().expect("finish archive");
 
@@ -440,7 +443,10 @@ mod tests {
         let file = File::create(&path).expect("create test archive");
         let mut writer = ZipWriter::new(file);
         writer
-            .start_file("boot.img", FileOptions::default().compression_method(CompressionMethod::Stored))
+            .start_file(
+                "boot.img",
+                FileOptions::default().compression_method(CompressionMethod::Stored),
+            )
             .expect("start entry");
         writer.write_all(b"boot payload").expect("write entry");
         writer.finish().expect("finish archive");
