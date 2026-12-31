@@ -417,3 +417,55 @@ function renderIntegrationEvidence() {
 }
 
 renderIntegrationEvidence();
+
+
+function buildIntegrationEvidenceExport() {
+  const evidence = integrationEvidence.map((item) => ({
+    gate: item.gate,
+    status: item.status,
+    evidence_basis: item.detail,
+    limitations: "Status documental parcial ou ausente não satisfaz o critério e não concede autorização."
+  }));
+
+  return {
+    schema: "motog8powerlite-flasher/mediatek-integration-evidence",
+    schema_version: 1,
+    generated_at: new Date().toISOString(),
+    project: "MotoG8PowerLite-Flasher",
+    target: {
+      model: "Motorola XT2055-2",
+      codename: "blackjack",
+      platform: "MediaTek MT6765"
+    },
+    assessment: {
+      decision: "NOT_APPROVED",
+      active_transport_allowed: false,
+      device_write_operations_enabled: false,
+      evidence_report_is_authorization: false,
+      evidence_report_is_live_vendor_verification: false
+    },
+    gates: evidence,
+    privacy: {
+      contains_device_serial: false,
+      contains_imei: false,
+      contains_credentials_or_tokens: false,
+      contains_local_file_paths: false,
+      contains_firmware_payload: false
+    },
+    disclaimer: "Relatório estático baseado nos registros documentais desta versão. Não é atestado do dispositivo, autenticação Motorola, autorização de serviço nem aprovação para handshake BROM, envio de DA, acesso à memória ou gravação."
+  };
+}
+
+document.querySelector("#export-integration-evidence").addEventListener("click", () => {
+  const report = buildIntegrationEvidenceExport();
+  const blob = new Blob([JSON.stringify(report, null, 2)], {
+    type: "application/json;charset=utf-8"
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const date = report.generated_at.slice(0, 10);
+  link.href = url;
+  link.download = `mediatek-integration-evidence-${date}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+});
