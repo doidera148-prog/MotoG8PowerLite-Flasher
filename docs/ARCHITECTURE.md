@@ -237,3 +237,8 @@ The CLI exposes this comparison through `firmware-inspect --preflight <firmware.
 Assessment results distinguish metadata consistency, mismatch, and incomplete observations. A metadata match is not a flash-compatibility guarantee: Android properties are observations rather than cryptographic attestation, Scatter data is untrusted package metadata, and image filename presence does not validate image contents or partition mapping. The `signature_frp` artifact is reported only by presence/size; it is never transmitted or treated as authorization. The report permanently exposes `write_operations_enabled = false`.
 
 The CLI does not accept multiple devices or choose one implicitly. No ADB-visible device, multiple devices, unauthorized/offline state, or incomplete identity query causes preflight to stop rather than guess. No write-capable transport is introduced.
+
+
+### MediaTek USB session observations
+
+The desktop UI keeps a bounded in-memory history of the last 10 manual USB descriptor snapshots. Each entry contains only the local time and aggregate stage counts; it does not retain USB identifiers, serial strings, or device-specific identifiers. There is no background polling or hotplug watcher. A snapshot with descriptor-read warnings and no confirmed MediaTek device is shown as inconclusive, not as proof that BROM is absent. The history is discarded when the application session ends.
