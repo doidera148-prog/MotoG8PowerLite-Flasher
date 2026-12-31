@@ -1,0 +1,27 @@
+name: Temporary Rust formatter
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format tracked Rust sources
+        run: rustfmt --edition 2021 src/firmware.rs src/flashfile.rs src/lib.rs
+      - name: Commit formatting
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Apply Rust formatting [skip ci]"
+          file_pattern: "src/**/*.rs"
