@@ -574,7 +574,9 @@ mod tests {
         let options = FileOptions::default().compression_method(CompressionMethod::Stored);
         let sparse = one_block_sparse_image();
         for name in ["userdata.img", "system.img", "system_other.img"] {
-            writer.start_file(name, options).expect("start sparse entry");
+            writer
+                .start_file(name, options)
+                .expect("start sparse entry");
             writer.write_all(&sparse).expect("write sparse entry");
         }
         writer.finish().expect("finish archive");
@@ -585,9 +587,10 @@ mod tests {
         assert_eq!(reports.len(), 3);
         assert!(reports.iter().all(|entry| entry.present));
         assert!(reports.iter().all(|entry| {
-            entry.report.as_ref().is_some_and(|report| {
-                report.logical_size == 4096 && report.dont_care_blocks == 1
-            })
+            entry
+                .report
+                .as_ref()
+                .is_some_and(|report| report.logical_size == 4096 && report.dont_care_blocks == 1)
         }));
     }
 
