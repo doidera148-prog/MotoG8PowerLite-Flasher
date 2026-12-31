@@ -8,6 +8,8 @@ const selectFirmwareButton = document.querySelector("#select-firmware");
 const deviceState = document.querySelector("#device-state");
 const firmwarePath = document.querySelector("#firmware-path");
 const firmwareResult = document.querySelector("#firmware-result");
+const preflightButton = document.querySelector("#inspect-preflight");
+const preflightResult = document.querySelector("#preflight-result");
 
 function showError(target, message) {
   target.textContent = message;
@@ -75,6 +77,8 @@ selectFirmwareButton.addEventListener("click", async () => {
       firmwareResult.dataset.state = "idle";
       sparseResult.textContent = "A análise Sparse ainda não foi executada.";
       sparseResult.dataset.state = "idle";
+      preflightResult.textContent = "A verificação de compatibilidade ainda não foi executada.";
+      preflightResult.dataset.state = "idle";
     }
   } catch (error) {
     showError(firmwareResult, `Não foi possível abrir o seletor de arquivos: ${String(error)}`);
@@ -159,5 +163,45 @@ sparseButton.addEventListener("click", async () => {
     showError(sparseResult, String(error));
   } finally {
     sparseButton.disabled = false;
+  }
+});
+
+
+function renderPreflight(report) {
+  const heading = document.createElement("p");
+  heading.textContent = report.disposition;
+  heading.className = "preflight-disposition";
+  const list = document.createElement("dl");
+  for (const check of report.checks) {
+    const term = document.createElement("dt");
+    const detail = document.createElement("dd");
+    term.textContent = check.name;
+    const status = document.createElement("strong");
+    status.className = `check-status status-${check.status}`;
+    status.textContent = check.status;
+    const observed = check.observed ?? "Não disponível";
+    detail.append(status, document.createTextNode(` Esperado: ${check.expected} · Observado: ${observed}. ${check.detail}`));
+    list.append(term, detail);
+  }
+  const authenticity = document.createElement("p");
+  authenticity.textContent = report.authenticity;
+  const writes = document.createElement("p");
+  writes.textContent = `Operações de gravação habilitadas: ${report.write_operations_enabled ? "Sim" : "Não"}`;
+  preflightResult.replaceChildren(heading, list, authenticity, writes);
+  preflightResult.dataset.state = "success";
+}
+
+preflightButton.addEventListener("click", async () => {
+  if (!invoke) return showError(preflightResult, "O preflight está disponível no aplicativo desktop Tauri.");
+  const path = firmwarePath.value.trim();
+  if (!path) return showError(preflightResult, "Selecione ou informe primeiro o caminho do firmware ZIP.");
+  preflightButton.disabled = true;
+  preflightResult.textContent = "Consultando identidade ADB e comparando metadados do firmware…";
+  try {
+    renderPreflight(await invoke("inspect_preflight", { path }));
+  } catch (error) {
+    showError(preflightResult, String(error));
+  } finally {
+    preflightButton.disabled = false;
   }
 });
