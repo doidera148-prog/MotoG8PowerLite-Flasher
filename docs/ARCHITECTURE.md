@@ -186,3 +186,9 @@ Tests cover successful streaming verification of multiple entries and rejection 
 The project does not currently possess an independently trusted Motorola firmware-signing key or a documented signature format for the factory ZIP/`flashfile.xml` package used by this target. Android OTA package signatures and AVB VBMeta signatures are distinct mechanisms and must not be assumed to apply to every Motorola factory-service package. See [Firmware trust and authenticity](FIRMWARE_TRUST.md) for the evidence requirements and fail-closed policy.
 
 A successful SHA-256/ZIP CRC verification is not firmware provenance. Until the relevant signature format, trusted key, and model/channel binding are established, authenticity remains **unknown / not verified**. No write-capable device operation is enabled.
+
+## Implemented read-only MediaTek Scatter inventory
+
+The `scatter` module exposes `parse_scatter(&[u8])` and parses a bounded subset of MediaTek Scatter metadata: platform, project, storage, partition index/name, image filename, download flag, and partition type. The parser limits input to 4 MiB, 100,000 lines, 1,024 partitions, and 4 KiB per metadata value. It rejects malformed or duplicate partition identifiers, duplicate recognized fields, unsafe archive-relative image names, invalid download flags, and downloadable entries without an image reference.
+
+The `is_download` value is retained strictly as untrusted inventory metadata. It is not converted into a Fastboot command, SP Flash Tool operation, or authorization decision. The parser does not open image files, interpret partition addresses, execute package scripts, infer device compatibility, or perform device I/O. The initial tests use synthetic fixtures; the exact XT2055-2 package remains a real-world fixture to validate before relying on schema-specific assumptions.
