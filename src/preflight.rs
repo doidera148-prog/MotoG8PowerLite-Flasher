@@ -303,10 +303,10 @@ pub fn evaluate_firmware_preflight(
 }
 
 /// Evaluate package metadata while the handset is in bootloader Fastboot mode.
-////
-//// Fastboot exposes a product identifier and lock observation, but not the Android
-//// properties needed to establish the exact XT2055-2 hardware SKU. Therefore this
-//// report can never conclude full device compatibility from Fastboot alone.
+///
+/// Fastboot exposes a product identifier and lock observation, but not the Android
+/// properties needed to establish the exact XT2055-2 hardware SKU. Therefore this
+/// report can never conclude full device compatibility from Fastboot alone.
 pub fn evaluate_fastboot_firmware_preflight(
     identity: &FastbootIdentity,
     firmware: &FirmwareInspection,
@@ -533,6 +533,41 @@ mod tests {
         assert!(!report.write_operations_enabled);
         assert!(report.checks.iter().any(|check| {
             check.name == "signature_frp artifact" && check.status == CheckStatus::Information
+        }));
+    }
+
+    #[test]
+    fn mismatched_hardware_sku_fails_closed() {
+        let mut device = identity();
+        device
+            .properties
+            .iter_mut()
+            .find(|property| property.property == "ro.boot.hardware.sku")
+            .expect("hardware SKU")
+            .value = "XT2055-1".to_owned();
+
+        let report = evaluate_firmware_preflight(&device, &firmware());
+        assert_eq!(report.disposition, PreflightDisposition::Mismatch);
+        assert!(!report.write_operations_enabled);
+        assert!(report.checks.iter().any(|check| {
+            check.name == "Hardware SKU"
+                && check.status == CheckStatus::Mismatch
+                && check.observed.as_deref() == Some("XT2055-1")
+        }));
+    }
+
+    #[test]
+    fn dual_sim_property_is_not_used_as_hardware_sku() {
+        let mut device = identity();
+        device
+            .properties
+            .retain(|property| property.property != "ro.boot.hardware.sku");
+        let report = evaluate_firmware_preflight(&device, &firmware());
+
+        assert_eq!(report.disposition, PreflightDisposition::Incomplete);
+        assert!(!report.write_operations_enabled);
+        assert!(report.checks.iter().any(|check| {
+            check.name == "Hardware SKU" && check.status == CheckStatus::Unknown
         }));
     }
 
