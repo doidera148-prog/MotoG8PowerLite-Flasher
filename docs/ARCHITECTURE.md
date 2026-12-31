@@ -8,7 +8,7 @@ This is an initial direction, not a claim that a complete application scaffold o
 
 ## Current desktop shell
 
-The Tauri 2 shell lives in `src-tauri/`; the presentation layer is plain HTML/CSS/JavaScript under `web/`, built with Vite. Its invoke surface is intentionally limited to `discover_devices` and `inspect_firmware`. No shell plugin or filesystem plugin is enabled. The firmware path is supplied explicitly by the user and is only opened by the existing bounded ZIP inspector. Device serials are not returned to the UI.
+The Tauri 2 shell lives in `src-tauri/`; the presentation layer is plain HTML/CSS/JavaScript under `web/`, built with Vite. Its invoke surface is intentionally limited to `discover_devices`, `inspect_firmware`, and `inspect_sparse_images`. The Sparse inspector reads only three fixed image names and applies the same archive, entry-count, expanded-size, compression-ratio, and path-name bounds as the ZIP inspector. No shell plugin or filesystem plugin is enabled. The firmware path is supplied explicitly by the user and is only opened by the existing bounded ZIP inspector. Device serials are not returned to the UI.
 
 The shell currently exposes no write, unlock, erase, format, signature-upload, or arbitrary-command operation. A future official-authentication integration must be a separate transport/service module with documented authorization semantics and exact XT2055-2 support evidence; it must not be implemented as a frontend shortcut or a generic process runner.
 
