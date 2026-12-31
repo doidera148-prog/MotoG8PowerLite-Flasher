@@ -363,7 +363,9 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             .collect();
         let mut reference_counts = std::collections::HashMap::new();
         for (_, file_name) in &downloadable_partitions {
-            *reference_counts.entry(file_name.as_str()).or_insert(0_usize) += 1;
+            *reference_counts
+                .entry(file_name.as_str())
+                .or_insert(0_usize) += 1;
         }
         let mut partition_files = Vec::with_capacity(downloadable_partitions.len());
         for (partition_name, file_name) in downloadable_partitions {
@@ -789,7 +791,10 @@ mod tests {
         assert_eq!(scatter_report.partition_files[0].partition_name, "boot_a");
         assert_eq!(scatter_report.partition_files[0].file_name, "boot.img");
         assert!(scatter_report.partition_files[0].present);
-        assert_eq!(scatter_report.partition_files[0].referenced_by_partitions, 1);
+        assert_eq!(
+            scatter_report.partition_files[0].referenced_by_partitions,
+            1
+        );
         assert_eq!(scatter_report.partition_files[1].partition_name, "vendor_a");
         assert!(!scatter_report.partition_files[1].present);
     }
