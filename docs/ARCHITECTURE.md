@@ -214,3 +214,13 @@ No write-capable transport is enabled. The firmware package's `fastboot signatur
 
 
 The package's `signature_frp` file is now surfaced by the read-only firmware inspector. AOSP Fastboot source confirms a 256-byte `signature` command transport (download payload followed by raw `signature` command), which matches the inspected artifact size and the package script's command shape. This does not establish Motorola bootloader acceptance or authorization semantics. The application only inventories the file; it does not send it or flash.
+
+## Implemented read-only firmware preflight
+
+The `preflight` module compares the allowlisted ADB identity observations with the parsed firmware Scatter metadata for the XT2055-2 target. It checks manufacturer, device codename, hardware SKU observations, SoC platform, Scatter platform/project/storage, and exact presence of downloadable image references.
+
+The CLI exposes this comparison through `firmware-inspect --preflight <firmware.zip>`. It requires exactly one ADB-visible device in the normal authorized `device` state, then queries only the existing fixed getprop allowlist. It does not print the device serial, query IMEI/serial properties, reboot, or invoke Fastboot.
+
+Assessment results distinguish metadata consistency, mismatch, and incomplete observations. A metadata match is not a flash-compatibility guarantee: Android properties are observations rather than cryptographic attestation, Scatter data is untrusted package metadata, and image filename presence does not validate image contents or partition mapping. The `signature_frp` artifact is reported only by presence/size; it is never transmitted or treated as authorization. The report permanently exposes `write_operations_enabled = false`.
+
+The CLI does not accept multiple devices or choose one implicitly. No ADB-visible device, multiple devices, unauthorized/offline state, or incomplete identity query causes preflight to stop rather than guess. No write-capable transport is introduced.
