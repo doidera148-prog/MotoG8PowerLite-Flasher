@@ -1,0 +1,106 @@
+# MediaTek integration approval gate — XT2055-2
+
+## Purpose and current decision
+
+This document defines the evidence required before this application may move from passive USB observation to any active MediaTek transport integration.
+
+**Current decision: NOT APPROVED.** The application may enumerate USB descriptors only. It must not perform a BROM handshake, upload a Download Agent (DA), negotiate authentication, read device memory, or write/erase/format partitions.
+
+The maintainer's device-specific requirement is that XT2055-2 firmware recovery uses the official MediaTek BROM path, not ordinary Fastboot. Fastboot remains limited to read-only identity diagnostics. Motorola's public RSD/LMST troubleshooting material documents BROM and Preloader failure modes, but does not publish a complete XT2055-2 protocol contract. Evidence that an official tool has BROM support is not an integration specification for this model.
+
+## Evidence classes
+
+| Evidence | What it can establish | What it cannot establish |
+| --- | --- | --- |
+| USB VID/PID and interface descriptors | A USB device was enumerated and a provisional stage label may apply | Exact handset identity, protocol readiness, authorization, DA compatibility |
+| ADB properties | OS-reported model/build observations while Android is running | Cryptographic identity or powered-off recovery eligibility |
+| Fastboot product/lock observations | Limited bootloader identity/state observations | XT2055-2 low-level recovery path or permission to write |
+| Scatter and ZIP inventory | Package-declared platform, partition names, and file references | Vendor provenance, signature validity, partition safety, DA/auth authorization |
+| Community repair reports | Leads for further verification | Official authorization or a reproducible vendor contract |
+| Official public documentation | Explicitly documented supported behavior and constraints | Undocumented APIs, private service internals, or unstated model support |
+| Written vendor/service authorization | Only the specific scope and terms it explicitly grants | Any broader model, package, region, operation, or credential use |
+
+No combination of weak observations may be promoted into an authorization decision.
+
+## Mandatory gates before active transport work
+
+Every gate below must be satisfied with a reviewable artifact. An empty, ambiguous, community-only, or unverifiable answer is a fail-closed stop.
+
+### G1 — Exact target and service eligibility
+- [ ] Exact model SKU XT2055-2 and hardware variant are named by an authoritative source or authorized service workflow.
+- [ ] Exact SoC/platform MT6765 and supported storage configuration are documented for that service recipe.
+- [ ] Supported region, sales channel, carrier, HW Code, and firmware/build constraints are explicit where applicable.
+- [ ] The authorized workflow explicitly covers this model and recovery scenario, not merely another MTK handset or generic Motorola tooling.
+
+### G2 — Authorized integration boundary
+- [ ] A public vendor SDK/API or written authorization permits this independent application to invoke the relevant service operation.
+- [ ] Permitted host operating systems, driver model, redistribution terms, and dependencies are documented.
+- [ ] The contract explicitly permits the proposed automation; a user-facing GUI workflow or private endpoint is not an API contract.
+- [ ] No private LMST/RSD protocol, undocumented endpoint, credential extraction, token replay, or authentication bypass is required.
+
+### G3 — Download Agent provenance and compatibility
+- [ ] The DA is supplied or explicitly approved by Motorola/authorized service for the exact XT2055-2 variant and firmware/service channel.
+- [ ] Its source, version, cryptographic digest, signature-validation method, and redistribution/use rights are documented.
+- [ ] Compatibility rules for DA versus SoC revision, storage, security state, and firmware package are explicit.
+- [ ] The DA is never inferred, fabricated, extracted from unrelated tools, or selected solely from a Scatter filename/platform string.
+
+### G4 — Authentication and security gates
+- [ ] Required SLA/DAA/SBC and other security checks are documented by the authorized contract.
+- [ ] Authentication is performed only through the vendor-authorized mechanism and credentials remain protected.
+- [ ] The implementation does not bypass, emulate, disable, downgrade, or weaken any security check.
+- [ ] Failure, expiry, revocation, and device rejection behavior are specified and fail closed.
+
+### G5 — Transport and session lifecycle
+- [ ] Officially supported USB VID/PID/interface expectations are documented for this exact model and stage, including known variations.
+- [ ] BROM and Preloader are modeled as distinct stages; passive enumeration is not treated as a live protocol session.
+- [ ] Interface ownership, driver binding, timeouts, cancellation, disconnect/reconnect, and exclusive-access behavior are specified.
+- [ ] No protocol bytes or command sequence are implemented from forum posts, generic MTK libraries, or guessed packet formats.
+- [ ] Session establishment is separately approved and tested before any DA transfer is considered.
+
+### G6 — Firmware/package acceptance
+- [ ] Package provenance and signature verification are defined by an authoritative Motorola contract.
+- [ ] Exact build, region/channel, device variant, partition map, slot behavior, and downgrade/anti-rollback rules are validated.
+- [ ] The relationship between Scatter metadata, service recipe, and actual write set is explicit.
+- [ ] Special/protected partitions and user-data consequences are documented; no write set is inferred from is_download, offsets, filenames, or signature_frp.
+
+### G7 — Failure safety and recovery
+- [ ] Vendor-documented behavior exists for interruption, USB loss, power loss, DA rejection, auth failure, and partial operation.
+- [ ] Recovery from each failure is defined without relying on undocumented commands or bypasses.
+- [ ] User-data loss, device-brick risk, and required power/cable/host conditions are disclosed.
+- [ ] A supported non-destructive validation path and test strategy exist before any destructive path is considered.
+
+### G8 — Engineering and release controls
+- [ ] Protocol/state machine is reviewed independently and has deterministic unit tests using mocks/fixtures only.
+- [ ] Hardware-in-the-loop tests are performed only on explicitly authorized sacrificial/test devices under the vendor procedure.
+- [ ] Logs redact serials, IMEI, credentials, tokens, signed URLs, and sensitive service responses.
+- [ ] The UI distinguishes observation, eligibility, authorization, session readiness, and operation completion as separate states.
+- [ ] Destructive operations require a separate explicit design review and user authorization; this checklist alone never enables them.
+
+## Allowed work while approval is pending
+- Passive USB enumeration of VID/PID and descriptors without opening the device.
+- Bounded manual snapshots and aggregate, in-memory history.
+- Read-only ADB identity and limited Fastboot diagnostics.
+- ZIP/Scatter/Sparse inventory, hashing, and structural validation.
+- Documentation, test fixtures, UI clarity, and state modeling that does not imply a live connection.
+
+## Explicitly out of scope
+- BROM sync/handshake, DA upload, memory read/write, partition operations, erase, format, or reboot-to-service commands.
+- SLA/DAA/SBC bypass, forged DA/auth material, credential/token extraction, replay, or private service endpoint automation.
+- Treating VID/PID, Scatter metadata, a matching build string, or a community repair report as authorization.
+- Sending signature_frp or any other package artifact to the device without an authoritative documented contract.
+- Replacing the official Motorola service workflow with generic SP Flash Tool behavior.
+
+## Decision record
+
+| Item | Current status |
+| --- | --- |
+| Device-specific BROM recovery requirement | Maintainer-confirmed project constraint |
+| Motorola public evidence of BROM/Preloader service diagnostics | Available; not a per-model protocol specification |
+| XT2055-2-specific official transport recipe | Not established in public documentation reviewed |
+| Authorized third-party integration contract | Not established |
+| Approved XT2055-2 DA provenance and digest | Not established |
+| Authentication contract for this application | Not established |
+| Active MediaTek session implementation | Not implemented |
+| Device write operations | Disabled |
+
+**Decision remains NOT APPROVED** until all mandatory gates have explicit supporting evidence and a separate engineering review records the approval scope. Passing this checklist for one operation or firmware build must not be generalized to other variants or builds.
