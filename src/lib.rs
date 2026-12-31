@@ -421,6 +421,13 @@ mod tests {
             ["-s", "TEST-SERIAL", "shell", "getprop", "ro.product.model"]
         );
         assert!(IDENTITY_PROPERTIES.contains(&"ro.product.model"));
+        assert!(IDENTITY_PROPERTIES.contains(&"ro.build.version.full"));
+        assert!(IDENTITY_PROPERTIES.contains(&"gsm.version.baseband"));
+        assert!(IDENTITY_PROPERTIES.contains(&"ro.vendor.mtk_md1_support"));
+        assert!(!IDENTITY_PROPERTIES.iter().any(|property| {
+            property.to_ascii_lowercase().contains("imei")
+                || property.to_ascii_lowercase().contains("serial")
+        }));
     }
 
     #[test]
