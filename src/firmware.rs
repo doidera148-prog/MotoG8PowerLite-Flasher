@@ -583,6 +583,47 @@ mod tests {
     }
 
     #[test]
+    fn reports_scatter_download_images_present_and_missing() {
+        let scatter = b"platform: MT6765\nproject: blackjack_64\nstorage: EMMC\n- partition_index: SYS0\n  partition_name: boot_a\n  file_name: boot.img\n  is_download: true\n  type: NORMAL_ROM\n- partition_index: SYS1\n  partition_name: vendor_a\n  file_name: vendor.img\n  is_download: true\n  type: EXT4_IMG\n- partition_index: SYS2\n  partition_name: nvram\n  file_name: NONE\n  is_download: false\n  type: NORMAL_ROM\n";
+        let report = inspect_test_archive(&[
+            ("MT6765_Android_scatter.txt", scatter),
+            ("boot.img", b"boot payload"),
+        ])
+        .expect("inspect scatter archive");
+
+        let scatter_report = report.scatter.expect("scatter report");
+        assert_eq!(scatter_report.manifest.platform.as_deref(), Some("MT6765"));
+        assert_eq!(scatter_report.manifest.project.as_deref(), Some("blackjack_64"));
+        assert_eq!(scatter_report.manifest.partitions.len(), 3);
+        assert_eq!(scatter_report.present_files, ["boot.img"]);
+        assert_eq!(scatter_report.missing_files, ["vendor.img"]);
+    }
+
+    #[test]
+    fn rejects_multiple_scatter_manifest_candidates() {
+        let scatter = b"- partition_index: SYS0\n  partition_name: boot\n  file_name: boot.img\n  is_download: true\n";
+        let result = inspect_test_archive(&[
+            ("MT6765_Android_scatter.txt", scatter),
+            ("nested/OTHER_ANDROID_SCATTER.TXT", scatter),
+        ]);
+        assert_eq!(
+            result,
+            Err(FirmwareInspectionError::AmbiguousScatterManifest)
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_scatter_manifest_in_archive() {
+        let result = inspect_test_archive(&[("MT6765_Android_scatter.txt", b"platform: MT6765\n")]);
+        assert_eq!(
+            result,
+            Err(FirmwareInspectionError::ScatterParse(
+                crate::scatter::ScatterParseError::MissingPartitions
+            ))
+        );
+    }
+
+    #[test]
     fn rejects_multiple_flashfile_manifest_candidates() {
         let result = inspect_test_archive(&[
             ("one/flashfile.xml", b"<flashfile/>"),
