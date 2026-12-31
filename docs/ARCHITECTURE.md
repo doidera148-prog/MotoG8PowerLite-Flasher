@@ -167,4 +167,4 @@ The resulting `FlashfileArchiveReport` compares each unique XML file reference a
 
 The manifest remains untrusted metadata. The integration does not extract package contents, interpret command syntax, validate Motorola package authenticity, infer device compatibility, select a transport, or authorize any write operation.
 
-The ZIP integration has regression tests covering present and missing file references, multiple manifest candidates, archives without a manifest, and the decompressed manifest size limit. These tests exercise ZIP creation and inspection in memory-backed temporary files; they do not execute any package operation.
+The ZIP integration has regression tests covering present and missing file references, multiple manifest candidates, archives without a manifest, and the decompressed manifest size limit. These tests exercise ZIP creation and inspection using temporary files in the system temp directory; they do not execute any package operation.
