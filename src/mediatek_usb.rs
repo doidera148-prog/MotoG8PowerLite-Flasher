@@ -35,8 +35,16 @@ pub struct MediaTekUsbDevice {
     pub descriptor_warnings: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaTekUsbObservationState {
+    NotDetected,
+    DevicesObserved,
+    Inconclusive,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaTekUsbDiscovery {
+    pub state: MediaTekUsbObservationState,
     pub devices: Vec<MediaTekUsbDevice>,
     pub warnings: Vec<String>,
 }
@@ -117,10 +125,23 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
         });
     }
 
+    let state = classify_observation_state(observations.len(), collection.warnings.len());
+
     Ok(MediaTekUsbDiscovery {
+        state,
         devices: observations,
         warnings: collection.warnings,
     })
+}
+
+fn classify_observation_state(device_count: usize, warning_count: usize) -> MediaTekUsbObservationState {
+    if device_count > 0 {
+        MediaTekUsbObservationState::DevicesObserved
+    } else if warning_count > 0 {
+        MediaTekUsbObservationState::Inconclusive
+    } else {
+        MediaTekUsbObservationState::NotDetected
+    }
 }
 
 /// Keep readable devices when an individual device descriptor cannot be read.
@@ -174,9 +195,31 @@ fn classify_stage(product_id: u16) -> MediaTekUsbStage {
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_stage, collect_configuration_interfaces, collect_readable_device_descriptors,
-        MediaTekUsbInterface, MediaTekUsbStage, UsbDeviceDescriptor,
+        classify_observation_state, classify_stage, collect_configuration_interfaces,
+        collect_readable_device_descriptors, MediaTekUsbInterface, MediaTekUsbObservationState,
+        MediaTekUsbStage, UsbDeviceDescriptor,
     };
+
+    #[test]
+    fn observation_state_distinguishes_absence_from_inconclusive_enumeration() {
+        assert_eq!(
+            classify_observation_state(0, 0),
+            MediaTekUsbObservationState::NotDetected
+        );
+        assert_eq!(
+            classify_observation_state(0, 1),
+            MediaTekUsbObservationState::Inconclusive
+        );
+        assert_eq!(
+            classify_observation_state(1, 0),
+            MediaTekUsbObservationState::DevicesObserved
+        );
+        // A readable device remains observable even if another descriptor failed.
+        assert_eq!(
+            classify_observation_state(1, 2),
+            MediaTekUsbObservationState::DevicesObserved
+        );
+    }
 
     #[test]
     fn device_reported_brom_and_documented_preloader_pids_are_classified() {
