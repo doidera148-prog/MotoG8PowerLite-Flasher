@@ -120,6 +120,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         println!("Image references missing: {}", scatter.missing_files.len());
 
         println!();
+        println!("Scatter partition layout (untrusted metadata; not device measurements):");
+        for partition in &manifest.partitions {
+            let size = partition
+                .partition_size
+                .map(|value| format!("0x{value:x} ({value} bytes)"))
+                .unwrap_or_else(|| "not declared".to_owned());
+            let start = partition
+                .physical_start_addr
+                .map(|value| format!("0x{value:x}"))
+                .unwrap_or_else(|| "not declared".to_owned());
+            println!(
+                "  {:16} size={:>24} physical_start={}",
+                partition.name, size, start
+            );
+        }
+
+        println!();
         println!("Downloadable image references (not flash instructions):");
         for partition in manifest
             .partitions
