@@ -173,6 +173,7 @@ async fn inspect_sparse_images(path: String) -> Result<Vec<SparseEntrySummary>, 
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![discover_devices, inspect_firmware, inspect_sparse_images])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
