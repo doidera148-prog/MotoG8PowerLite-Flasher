@@ -967,7 +967,10 @@ mod tests {
         ];
         assert_eq!(
             find_ascii_case_insensitive_collisions(&entries),
-            vec![vec!["Images/Boot.img".to_owned(), "images/boot.img".to_owned()]]
+            vec![vec![
+                "Images/Boot.img".to_owned(),
+                "images/boot.img".to_owned()
+            ]]
         );
     }
 
