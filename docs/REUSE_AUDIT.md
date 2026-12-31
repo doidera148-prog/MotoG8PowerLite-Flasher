@@ -95,3 +95,25 @@ References:
 - MTKClient usage and documented security bypass scope: https://github.com/bkerler/mtkclient/blob/main/README-USAGE.md
 - MTKClient Preloader handshake implementation: https://github.com/bkerler/mtkclient/blob/main/mtkclient/Library/mtk_preloader.py
 - MTKClient DA handler: https://github.com/bkerler/mtkclient/blob/main/mtkclient/Library/DA/mtk_da_handler.py
+
+
+## AOSP Fastboot signature command source review
+
+The AOSP Fastboot source contains a built-in `signature <file>` command. In the reviewed AOSP implementation it:
+- reads the supplied file;
+- rejects it unless its length is exactly 256 bytes;
+- sends the bytes using the Fastboot `download` operation with the data label `signature`;
+- then issues the Fastboot raw command `signature`.
+
+The same AOSP source also uses per-image `.sig` files before flashing in its legacy `flashall` flow. These are separate behaviors and must not be conflated with the package's standalone `signature_frp` artifact.
+
+The XT2055-2 package's inspected batch file invokes `fastboot signature signature_frp` in its locked-bootloader branch, and the ZIP inventory previously measured `signature_frp` at 256 bytes. This is strong evidence that the package expects the AOSP-compatible Fastboot signature transport shape. It is **not** proof of what the Motorola bootloader validates, whether this particular blob is valid for this device/build, or whether successful signature installation authorizes every subsequent partition operation.
+
+Implementation decision:
+- The CLI now reports whether the exact root-level `signature_frp` ZIP entry exists and whether its uncompressed size is 256 bytes.
+- This is metadata inventory only. The application does not send the artifact, invoke Fastboot `signature`, or start flashing.
+- Any future implementation must preserve the package's original signature artifact byte-for-byte and let the target bootloader accept or reject it. It must never synthesize, patch, substitute, or bypass the signature.
+- Before enabling the operation, validate the original package's complete script ordering, the Motorola-specific bootloader response semantics, product/board checks, slot mapping, and failure behavior against authoritative evidence or an explicitly authorized controlled test.
+
+Primary source:
+- AOSP Fastboot signature implementation: https://android.googlesource.com/platform/system/core/+/9449376/fastboot/fastboot.c (see `signature` command around lines 1149-1156 and signature handling around lines 717-725).
