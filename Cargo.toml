@@ -1,0 +1,13 @@
+[package]
+name = "xt2055-diagnostics"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Read-only ADB and Fastboot discovery for the Moto G8 Power Lite XT2055-2"
+license = "GPL-3.0-only"
+
+[dependencies]
+wait-timeout = "0.2"
+
+[lib]
+path = "src/lib.rs"
