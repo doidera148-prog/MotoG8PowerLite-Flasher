@@ -246,7 +246,9 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             {
                 return Err(FirmwareInspectionError::AmbiguousFlashfileManifest);
             }
-            if basename.to_ascii_lowercase().ends_with("_android_scatter.txt")
+            if basename
+                .to_ascii_lowercase()
+                .ends_with("_android_scatter.txt")
                 && scatter_index.replace(index).is_some()
             {
                 return Err(FirmwareInspectionError::AmbiguousScatterManifest);
@@ -332,7 +334,11 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             .collect();
         let mut present_files = Vec::new();
         let mut missing_files = Vec::new();
-        for partition in manifest.partitions.iter().filter(|partition| partition.download) {
+        for partition in manifest
+            .partitions
+            .iter()
+            .filter(|partition| partition.download)
+        {
             if let Some(file_name) = partition.file_name.as_ref() {
                 if available_files.contains(file_name.as_str()) {
                     present_files.push(file_name.clone());
@@ -341,7 +347,11 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
                 }
             }
         }
-        Some(ScatterArchiveReport { manifest, present_files, missing_files })
+        Some(ScatterArchiveReport {
+            manifest,
+            present_files,
+            missing_files,
+        })
     } else {
         None
     };
@@ -593,7 +603,10 @@ mod tests {
 
         let scatter_report = report.scatter.expect("scatter report");
         assert_eq!(scatter_report.manifest.platform.as_deref(), Some("MT6765"));
-        assert_eq!(scatter_report.manifest.project.as_deref(), Some("blackjack_64"));
+        assert_eq!(
+            scatter_report.manifest.project.as_deref(),
+            Some("blackjack_64")
+        );
         assert_eq!(scatter_report.manifest.partitions.len(), 3);
         assert_eq!(scatter_report.present_files, ["boot.img"]);
         assert_eq!(scatter_report.missing_files, ["vendor.img"]);
