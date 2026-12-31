@@ -77,3 +77,14 @@ Windows and Linux are intended targets. ADB/Fastboot availability and device acc
 5. Add safe firmware package inspection.
 6. Add source-backed compatibility rules for verified variants.
 7. Reassess any future write capability separately, with a documented hardware test plan.
+
+
+## Implemented read-only identity collection
+
+The Rust library now exposes `read_device_identity(serial)`. It queries a fixed allowlist of Android properties through individual argument-vector invocations of `adb -s <serial> shell getprop <property>`.
+
+The allowlist covers product/model/manufacturer/board identifiers, reported hardware SKU, build fingerprint and Android version/security patch, bootloader version, and the OS-reported boot lock properties. The caller cannot supply a property name or arbitrary command. The serial is validated against empty values, whitespace/control characters, and an upper length bound before process execution.
+
+Each observation preserves its property name and trimmed value. Empty values remain empty and are not converted into compatibility decisions. Collection stops and returns a typed tool error if an invocation fails or times out. The operation is diagnostic-only and does not reboot or modify the handset.
+
+The caller must first enumerate ADB devices and select a specific serial. The library does not silently choose a device when multiple devices are connected. Device serials should not be included in public logs or documentation.
