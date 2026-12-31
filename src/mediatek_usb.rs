@@ -34,14 +34,17 @@ pub struct MediaTekUsbDevice {
 
 /// Enumerate MediaTek VID devices using descriptors only. No device is opened.
 pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String> {
-    let context = Context::new().map_err(|_| "Não foi possível inicializar a enumeração USB.".to_owned())?;
-    let devices = context.devices().map_err(|_| "Não foi possível enumerar dispositivos USB.".to_owned())?;
+    let context =
+        Context::new().map_err(|_| "Não foi possível inicializar a enumeração USB.".to_owned())?;
+    let devices = context
+        .devices()
+        .map_err(|_| "Não foi possível enumerar dispositivos USB.".to_owned())?;
     let mut observations = Vec::new();
 
     for device in devices.iter() {
-        let descriptor = device
-            .device_descriptor()
-            .map_err(|_| "Falha ao ler um descritor USB; a enumeração foi interrompida.".to_owned())?;
+        let descriptor = device.device_descriptor().map_err(|_| {
+            "Falha ao ler um descritor USB; a enumeração foi interrompida.".to_owned()
+        })?;
 
         if descriptor.vendor_id() != MEDIATEK_VENDOR_ID {
             continue;
@@ -49,9 +52,9 @@ pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String>
 
         let mut interfaces = Vec::new();
         for configuration_index in 0..descriptor.num_configurations() {
-            let configuration = device
-                .config_descriptor(configuration_index)
-                .map_err(|_| "Falha ao ler a configuração USB de um dispositivo MediaTek.".to_owned())?;
+            let configuration = device.config_descriptor(configuration_index).map_err(|_| {
+                "Falha ao ler a configuração USB de um dispositivo MediaTek.".to_owned()
+            })?;
 
             for interface in configuration.interfaces() {
                 for alternate in interface.descriptors() {
