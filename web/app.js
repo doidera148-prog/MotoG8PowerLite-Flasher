@@ -10,6 +10,48 @@ const deviceState = document.querySelector("#device-state");
 const firmwarePath = document.querySelector("#firmware-path");
 const firmwareResult = document.querySelector("#firmware-result");
 const preflightButton = document.querySelector("#inspect-preflight");
+const mediatekUsbButton = document.querySelector("#inspect-mediatek-usb");
+const mediatekUsbResult = document.querySelector("#mediatek-usb-result");
+
+function renderMediaTekUsb(devices) {
+  if (devices.length === 0) {
+    mediatekUsbResult.textContent = "Nenhum dispositivo com VID MediaTek visível na enumeração USB atual. Isso não prova ausência de BROM; estado de energia, cabo, porta e driver podem afetar a enumeração.";
+    mediatekUsbResult.dataset.state = "idle";
+    return;
+  }
+
+  const list = document.createElement("dl");
+  for (const device of devices) {
+    const term = document.createElement("dt");
+    const detail = document.createElement("dd");
+    term.textContent = `USB ${device.vendor_id.toUpperCase()}:${device.product_id.toUpperCase()}`;
+    const stage = device.stage === "preloader_observed"
+      ? "Preloader observado (PID documentado)"
+      : "MediaTek observado; estágio não confirmado (BROM não comprovado)";
+    const interfaces = device.interfaces.map((item) =>
+      `IF ${item.interface_number}/${item.alternate_setting} · classe ${item.class_code.toString(16).padStart(2, "0")} · subclasse ${item.subclass_code.toString(16).padStart(2, "0")} · protocolo ${item.protocol_code.toString(16).padStart(2, "0")}`
+    );
+    detail.textContent = [stage, ...interfaces].join(" · ");
+    list.append(term, detail);
+  }
+  mediatekUsbResult.replaceChildren(list);
+  mediatekUsbResult.dataset.state = "success";
+}
+
+mediatekUsbButton.addEventListener("click", async () => {
+  if (!isTauri()) return showError(mediatekUsbResult, "A enumeração USB está disponível no aplicativo desktop Tauri.");
+  mediatekUsbButton.disabled = true;
+  mediatekUsbResult.textContent = "Enumerando descritores USB MediaTek sem abrir dispositivos…";
+  try {
+    renderMediaTekUsb(await invoke("inspect_mediatek_usb"));
+  } catch (error) {
+    showError(mediatekUsbResult, String(error));
+  } finally {
+    mediatekUsbButton.disabled = false;
+  }
+});
+
+
 const preflightResult = document.querySelector("#preflight-result");
 
 function showError(target, message) {
