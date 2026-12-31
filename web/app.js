@@ -37,11 +37,11 @@ function renderMediaTekUsb(report) {
     counts[device.stage] = (counts[device.stage] ?? 0) + 1;
     return counts;
   }, {});
-  const summary = devices.length
-    ? `${devices.length} dispositivo(s) MediaTek; BROM: ${stages.boot_rom_observed ?? 0}; Preloader: ${stages.preloader_observed ?? 0}; ambíguo: ${stages.ambiguous ?? 0}.`
-    : warnings.length
-      ? "Enumeração inconclusiva: nenhum dispositivo MediaTek pôde ser confirmado e houve falha ao ler descritores."
-      : "Nenhum dispositivo com VID MediaTek visível nesta captura. Isso não prova ausência de BROM; energia, cabo, porta e driver podem afetar a enumeração.";
+  const summary = report.state === "inconclusive"
+    ? "Enumeração inconclusiva: houve falha ao ler descritores e nenhum dispositivo MediaTek pôde ser confirmado."
+    : report.state === "not_detected"
+      ? "Nenhum dispositivo com VID MediaTek visível nesta captura. Isso não prova ausência de BROM; energia, cabo, porta e driver podem afetar a enumeração."
+      : `${devices.length} dispositivo(s) MediaTek; BROM: ${stages.boot_rom_observed ?? 0}; Preloader: ${stages.preloader_observed ?? 0}; ambíguo: ${stages.ambiguous ?? 0}.`;
 
   const historyEntry = `${new Date().toLocaleTimeString("pt-BR")} — ${summary}`;
   mediatekUsbHistory.unshift(historyEntry);
