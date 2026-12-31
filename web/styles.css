@@ -79,3 +79,10 @@ footer { padding-top: 28px; text-align: center; font-size: 11px; }
 @media (max-width: 620px) {
   .evidence-heading { align-items: flex-start; flex-direction: column; }
 }
+
+
+.evidence-export-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
+.evidence-export-row .hint { margin: 0; }
+@media (max-width: 620px) {
+  .evidence-export-row { align-items: stretch; flex-direction: column; }
+}
