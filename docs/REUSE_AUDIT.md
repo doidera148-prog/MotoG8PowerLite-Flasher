@@ -1,0 +1,77 @@
+# Reuse audit: Motorola / MediaTek firmware tools
+
+Audit date: 2026-12-31
+
+This document records source-level findings for candidate projects. It is not a compatibility or authorization determination for XT2055-2.
+
+## Target constraints
+
+- Device: Motorola Moto G8 Power Lite, SKU XT2055-2, device name `blackjack`.
+- Reported bootloader state: locked.
+- Firmware package under investigation: `QODS30.163_7_32_2202_220323_user_SIGN_011_SVC1.zip`.
+- Package inventory identifies MediaTek MT6765 / `blackjack_64`, 72 ZIP entries and 21 Scatter entries marked for download.
+- The package has no `flashfile.xml`; its `flash_all.bat` is a separate Fastboot-oriented script.
+- No write operation has been tested or authorized on the device.
+
+## Candidate assessment
+
+### MTKClient — https://github.com/bkerler/mtkclient
+
+- License: GPL-3.0 (repository LICENSE and project metadata).
+- Language: Python.
+- Scope: MediaTek device communication, Download Agent handling, flash read/write and low-level service operations.
+- Reuse decision: candidate for protocol research and, subject to a module-by-module license/security review, possible GPL-3.0-compatible code reuse.
+- Important limitation: the project documents exploitation and low-level operations. Its existence does not establish that XT2055-2 accepts a given DA, that BROM/Preloader is available, or that SLA/DAA authorization succeeds. Do not import exploit, bypass, or unauthorized write paths.
+- Next technical gate: map the exact MT6765 transport/DA code paths and identify whether they support only documented/authorized handshakes. Confirm the package's DA and device handshake requirements from authoritative evidence before any transport integration.
+
+### SWAT Rescue Tool — https://github.com/irixaligned/swat-rescue-tool
+
+- License: MIT.
+- Language: Python.
+- Scope: Motorola-oriented Fastboot XML step runner.
+- Source finding: README explicitly requires an unlocked bootloader. The implementation uses shell command strings and offers options to ignore image MD5 checks or disable AVB.
+- Reuse decision: do not reuse its flashing executor. Its XML parsing and workflow organization may be studied; any adapted code must be independently bounded, typed, and tested.
+- Device fit: not a solution for the currently locked XT2055-2.
+
+### Moto Flash Tool — https://github.com/Vachounet/moto_flash_tool
+
+- Declared package license: ISC in package.json. No root LICENSE file was found in the inspected paths; confirm copyright/notice obligations before copying source.
+- Language: JavaScript / Node.js.
+- Scope: Motorola firmware lookup/download and Fastboot flashing, including A/B workflows.
+- Source finding: Fastboot execution is assembled as a shell command string and uses `child_process.exec`; device discovery invokes `fastboot getvar all`.
+- Reuse decision: architecture and workflow may be studied, but do not port its process execution or broad device-information collection. Our Rust backend must use argument arrays, narrow allowlisted queries, redacted logs, and explicit device selection.
+- Device fit: no evidence found that it supports this XT2055-2 package or locked-bootloader recovery.
+
+### Motorola / Lenovo Software Fix
+
+- Official reference: https://support.lenovo.com/br/pt/solutions/ht102605
+- The public documentation describes an official Windows recovery application and Fastboot-based phone rescue, plus a powered-off rescue path. It does not publish the low-level powered-off transport protocol or prove XT2055-2 support.
+- Reuse decision: use as the behavioral reference for supported official recovery. Do not infer BROM, Preloader, SP Flash Tool, or a public authorization API from the user-facing documentation.
+
+### Penumbra
+
+- The previously supplied repository reference could not be independently fetched under the supplied owner/name during this audit.
+- Reuse decision: none until the exact canonical repository URL, source tree, and license are verified. Do not rely on prior unverified descriptions of its language, supported chipset, or authorization behavior.
+
+## Firmware-specific findings already established
+
+- The ZIP inventory reports Scatter platform MT6765, project `blackjack_64`, storage EMMC, 58 partitions and 21 entries marked `is_download: true`.
+- All 21 referenced image filenames were found in the ZIP.
+- The ZIP contains `flash_all.bat`, `signature_frp`, MediaTek Scatter and DA-related support files, but no `flashfile.xml`.
+- The batch file's text includes Fastboot device enumeration, a locked-state branch invoking `fastboot signature signature_frp`, partition flash operations, `fastboot erase signature`, and reboot.
+- This is static script inspection only. The semantics, authorization guarantees, device/slot targeting, and compatibility of the `signature` command have not been independently established. Do not translate this script into an executable workflow yet.
+- Presence of a DA binary or `signature_frp` file is not proof of authorization or successful installation.
+
+## Architecture decision
+
+Keep the current Rust read-only core. Add future transports only behind a typed interface with separate capability discovery and explicit authorization state. A transport must not be selected merely because the chipset is MediaTek or because USB enumeration succeeds.
+
+Before enabling any write capability, require all of the following:
+
+1. Primary-source evidence that the exact XT2055-2 / `blackjack_64` firmware package and current bootloader state are supported.
+2. A documented, legitimate authorization path for this exact device and package.
+3. A validated mapping between package metadata, device partitions, and active/inactive slot behavior.
+4. A preflight plan that identifies every partition and data-loss consequence without executing writes.
+5. Tests using fixtures/mocks and a separate explicit hardware validation plan.
+
+No flashing, unlocking, erasing, format, auth bypass, or device write was performed during this audit.
