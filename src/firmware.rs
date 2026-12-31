@@ -795,6 +795,32 @@ mod tests {
     }
 
     #[test]
+    fn preserves_shared_scatter_image_references_per_partition() {
+        let scatter = b"platform: MT6765\\nproject: blackjack_64\\nstorage: EMMC\\n- partition_index: SYS0\\n  partition_name: boot_a\\n  file_name: boot.img\\n  is_download: true\\n  type: NORMAL_ROM\\n- partition_index: SYS1\\n  partition_name: boot_b\\n  file_name: boot.img\\n  is_download: true\\n  type: NORMAL_ROM\\n";
+        let report = inspect_test_archive(&[
+            ("MT6765_Android_scatter.txt", scatter),
+            ("boot.img", b"shared boot payload"),
+        ])
+        .expect("inspect archive with shared image");
+        let scatter_report = report.scatter.expect("scatter report");
+
+        assert_eq!(scatter_report.present_files, ["boot.img", "boot.img"]);
+        assert!(scatter_report.missing_files.is_empty());
+        assert_eq!(scatter_report.partition_files.len(), 2);
+        assert!(scatter_report.partition_files.iter().all(|reference| {
+            reference.present && reference.referenced_by_partitions == 2
+        }));
+        assert_eq!(
+            scatter_report.partition_files[0].partition_name,
+            "boot_a"
+        );
+        assert_eq!(
+            scatter_report.partition_files[1].partition_name,
+            "boot_b"
+        );
+    }
+
+    #[test]
     fn rejects_multiple_scatter_manifest_candidates() {
         let scatter = b"- partition_index: SYS0\n  partition_name: boot\n  file_name: boot.img\n  is_download: true\n";
         let result = inspect_test_archive(&[
