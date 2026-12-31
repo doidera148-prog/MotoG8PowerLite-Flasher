@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal application window permissions; no shell or filesystem plugin access.",
+  "description": "Minimal application window permissions; native open-file dialog only, without shell or filesystem plugin access.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:allow-open"]
 }
