@@ -63,7 +63,8 @@ struct PartitionBuilder {
 impl PartitionBuilder {
     fn set_value(&mut self, key: &str, value: &str) -> Result<(), ScatterParseError> {
         let value = clean_value(value)?;
-        match key {
+        let key = key.trim().to_ascii_lowercase();
+        match key.as_str() {
             "partition_name" => set_once(&mut self.name, value),
             "file_name" => {
                 if self.file_name_seen {
@@ -106,6 +107,14 @@ impl PartitionBuilder {
         let name = self.name.ok_or(ScatterParseError::MalformedPartition)?;
         let download = self.download.ok_or(ScatterParseError::MalformedPartition)?;
 
+        if index.is_empty()
+            || index.len() > MAX_PARTITION_NAME_BYTES
+            || !index
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        {
+            return Err(ScatterParseError::MalformedPartition);
+        }
         if name.is_empty()
             || name.len() > MAX_PARTITION_NAME_BYTES
             || !name
@@ -295,6 +304,12 @@ mod tests {
         assert_eq!(manifest.partitions[1].file_name, None);
         assert!(!manifest.partitions[1].download);
         assert_eq!(manifest.partitions[2].name, "boot_a");
+    }
+
+    #[test]
+    fn rejects_empty_partition_index() {
+        let input = b"- partition_index: \\n  partition_name: boot\\n  file_name: boot.img\\n  is_download: true\\n";
+        assert_eq!(parse_scatter(input), Err(ScatterParseError::MalformedPartition));
     }
 
     #[test]
