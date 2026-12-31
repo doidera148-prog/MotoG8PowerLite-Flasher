@@ -41,12 +41,27 @@ pub struct DetectedDevice {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolError {
-    NotInstalled { tool: &'static str },
-    TimedOut { tool: &'static str },
-    FailedToStart { tool: &'static str, message: String },
-    Failed { tool: &'static str, code: Option<i32>, stderr: String },
-    OutputTooLarge { tool: &'static str },
-    InvalidOutput { tool: &'static str },
+    NotInstalled {
+        tool: &'static str,
+    },
+    TimedOut {
+        tool: &'static str,
+    },
+    FailedToStart {
+        tool: &'static str,
+        message: String,
+    },
+    Failed {
+        tool: &'static str,
+        code: Option<i32>,
+        stderr: String,
+    },
+    OutputTooLarge {
+        tool: &'static str,
+    },
+    InvalidOutput {
+        tool: &'static str,
+    },
     InvalidDeviceSerial,
 }
 
@@ -115,8 +130,14 @@ fn run_fixed_command(
             }
         })?;
 
-    let stdout = child.stdout.take().ok_or(ToolError::InvalidOutput { tool })?;
-    let stderr = child.stderr.take().ok_or(ToolError::InvalidOutput { tool })?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or(ToolError::InvalidOutput { tool })?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or(ToolError::InvalidOutput { tool })?;
 
     let stdout_reader = thread::spawn(move || read_bounded(stdout));
     let stderr_reader = thread::spawn(move || read_bounded(stderr));
@@ -162,11 +183,7 @@ fn run_fixed_command(
     ))
 }
 
-fn ensure_success(
-    tool: &'static str,
-    status: ExitStatus,
-    stderr: String,
-) -> Result<(), ToolError> {
+fn ensure_success(tool: &'static str, status: ExitStatus, stderr: String) -> Result<(), ToolError> {
     if status.success() {
         Ok(())
     } else {
@@ -203,7 +220,11 @@ pub fn discover_devices() -> DiscoveryReport {
 fn parse_adb_devices(output: &str) -> Result<Vec<DetectedDevice>, ToolError> {
     let mut devices = Vec::new();
 
-    for line in output.lines().map(str::trim).filter(|line| !line.is_empty()) {
+    for line in output
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
         if line.starts_with("List of devices attached") {
             continue;
         }
@@ -256,7 +277,6 @@ fn parse_fastboot_devices(output: &str) -> Result<Vec<DetectedDevice>, ToolError
 
     Ok(devices)
 }
-
 
 /// A single Android property captured through the fixed, read-only ADB getprop command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -325,8 +345,10 @@ pub fn read_device_identity(serial: &str) -> Result<DeviceIdentity, ToolError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_adb_devices, parse_fastboot_devices, validate_adb_serial, AdbState, ToolError, Transport};
-
+    use super::{
+        parse_adb_devices, parse_fastboot_devices, validate_adb_serial, AdbState, ToolError,
+        Transport,
+    };
 
     #[test]
     fn accepts_normal_adb_serials() {
@@ -369,8 +391,8 @@ mod tests {
 
     #[test]
     fn ignores_adb_header_and_empty_lines() {
-        let devices = parse_adb_devices("List of devices attached\n\n")
-            .expect("empty device list is valid");
+        let devices =
+            parse_adb_devices("List of devices attached\n\n").expect("empty device list is valid");
         assert!(devices.is_empty());
     }
 
