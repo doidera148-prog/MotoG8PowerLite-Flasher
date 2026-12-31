@@ -303,10 +303,13 @@ pub fn verify_zip_payload(
     path: &Path,
 ) -> Result<FirmwarePayloadVerification, FirmwareInspectionError> {
     let file = File::open(path).map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
-    let archive_size = file
+    let metadata = file
         .metadata()
-        .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?
-        .len();
+        .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
+    if !metadata.is_file() {
+        return Err(FirmwareInspectionError::InvalidZip);
+    }
+    let archive_size = metadata.len();
     if archive_size > MAX_ARCHIVE_BYTES {
         return Err(FirmwareInspectionError::ArchiveTooLarge);
     }
@@ -318,19 +321,33 @@ pub fn verify_zip_payload(
 
     let mut verified_entries = 0_usize;
     let mut verified_uncompressed_bytes = 0_u64;
+    let mut declared_total_uncompressed_bytes = 0_u64;
+    let mut entry_names = HashSet::with_capacity(archive.len());
     let mut buffer = [0_u8; HASH_BUFFER_BYTES];
 
     for index in 0..archive.len() {
         let mut entry = archive
             .by_index(index)
             .map_err(|_| FirmwareInspectionError::PayloadEntryUnsupported)?;
-        if entry.is_dir() {
-            continue;
+        let name = entry.name().to_owned();
+        validate_entry_name(&name)?;
+        if !entry_names.insert(name) {
+            return Err(FirmwareInspectionError::DuplicateEntryName);
         }
 
+        let compressed_size = entry.compressed_size();
         let declared_size = entry.size();
-        if declared_size > MAX_ENTRY_UNCOMPRESSED_BYTES {
-            return Err(FirmwareInspectionError::EntryTooLarge);
+        validate_entry_sizes(compressed_size, declared_size)?;
+
+        declared_total_uncompressed_bytes = declared_total_uncompressed_bytes
+            .checked_add(declared_size)
+            .ok_or(FirmwareInspectionError::TotalUncompressedSizeTooLarge)?;
+        if declared_total_uncompressed_bytes > MAX_TOTAL_UNCOMPRESSED_BYTES {
+            return Err(FirmwareInspectionError::TotalUncompressedSizeTooLarge);
+        }
+
+        if entry.is_dir() {
+            continue;
         }
 
         let mut entry_bytes = 0_u64;
