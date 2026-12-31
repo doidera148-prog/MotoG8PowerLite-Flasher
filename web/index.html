@@ -47,10 +47,14 @@
       </div>
       <div id="payload-result" class="result empty-state" role="status">A verificação integral ainda não foi executada.</div>
       <div class="sparse-heading">
-        <div><h3>Compatibilidade do dispositivo</h3><p class="hint">Prefere exatamente um dispositivo ADB autorizado para verificar o SKU XT2055-2. Se nenhum dispositivo ADB for detectado, usa um único dispositivo Fastboot apenas para checagens parciais; nesse caso, o resultado permanece incompleto.</p></div>
+        <div><h3>Compatibilidade do dispositivo</h3><p class="hint">Prefere exatamente um dispositivo ADB autorizado para verificar o SKU XT2055-2. Se nenhum dispositivo ADB for detectado, usa um único dispositivo Fastboot apenas para diagnóstico parcial; Fastboot não é o caminho de gravação/recuperação deste XT2055-2 e o resultado permanece incompleto.</p></div>
         <button id="inspect-preflight" class="button secondary">Verificar compatibilidade</button>
       </div>
       <div id="preflight-result" class="result empty-state" role="status">A verificação de compatibilidade ainda não foi executada.</div>
+      <div class="sparse-heading">
+        <div><h3>Recuperação MediaTek (em investigação)</h3><p class="hint">A direção técnica para este XT2055-2 é investigar o caminho de baixo nível MediaTek BootROM/Preloader, separado do Fastboot. Esta versão ainda não executa handshake BROM, envia Download Agent (DA), solicita autenticação nem acessa memória do aparelho.</p></div>
+      </div>
+      <p class="hint">BROM, Preloader e DA são etapas distintas. A presença do Scatter MT6765/EMMC e do artefato signature_frp não autoriza uma sessão. SLA/DAA/SBC e demais proteções permanecem intactas; não há bypass nem gravação habilitada.</p>
       <div class="sparse-heading">
         <div><h3>Análise Android Sparse</h3><p class="hint">Etapa separada: descompacta em fluxo apenas para análise, sem criar arquivos ou gravar no aparelho.</p></div>
         <button id="inspect-sparse" class="button secondary">Analisar imagens</button>
