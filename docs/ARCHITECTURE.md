@@ -137,3 +137,14 @@ Important limitations and privacy observations:
 Project decision: LMN Flash may be used as an external research reference for a manual model-based catalog lookup only. Do not integrate its flash executor, private service protocol, credentials, or destructive actions into this project. Do not start a flash or export/run a flash script. A catalog result must be independently checked against the exact XT2055-2 identity, region/channel, package metadata, provenance, and documented transport before any further decision.
 
 References: [LMN Flash README](https://github.com/HikariCalyx/lmnflash/blob/main/README.md), [firmware lookup implementation](https://github.com/HikariCalyx/lmnflash/blob/main/src/firmware.rs), [Fastboot information implementation](https://github.com/HikariCalyx/lmnflash/blob/main/src/fastboot_info.rs), [firmware flash UI](https://github.com/HikariCalyx/lmnflash/blob/main/src/firmware_flash.rs).
+
+
+## Implemented read-only ZIP firmware inspection
+
+The `firmware` module provides `inspect_zip_package(&Path)`. It reads a ZIP package without extracting entries, writing package contents, or executing embedded scripts. The result includes the archive byte size, SHA-256 digest, and an inventory of entry names, compressed/uncompressed sizes, CRC32 values, and directory flags.
+
+Safety bounds are enforced before returning a result: archive size is limited to 8 GiB, entry count to 20,000, each expanded entry to 8 GiB, and aggregate expanded size to 16 GiB. The archive is hashed as a bounded stream; hashing and ZIP metadata inspection use separate read-only file handles. A size change observed between metadata and hashing is rejected.
+
+Entry names are untrusted archive metadata and must never be used as output paths. The inspector does not extract entries, validate Motorola signatures, establish package provenance, parse or execute `flashfile.xml`, verify device compatibility, or authorize flashing. SHA-256 identifies the exact bytes inspected; it does not prove authenticity by itself.
+
+Unit tests cover the SHA-256 known-answer vector and rejection when the configured hash limit is exceeded. CI results must be checked for the commit that introduces this module before treating the implementation as validated.
