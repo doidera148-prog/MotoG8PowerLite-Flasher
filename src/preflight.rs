@@ -40,14 +40,24 @@ pub struct FirmwarePreflightReport {
     pub write_operations_enabled: bool,
 }
 
-fn property_values<'a>(identity: &'a DeviceIdentity, names: &[&str]) -> Vec<&'a str> {
-    identity
+/// Return a value only when the property has exactly one non-empty observation.
+///
+/// Duplicate observations are ambiguous even when one value matches the expected
+/// value. Treating the first item as authoritative could hide conflicting identity
+/// data supplied by a malformed or future caller.
+fn unique_property_value(identity: &DeviceIdentity, name: &str) -> Option<String> {
+    let mut observations = identity
         .properties
         .iter()
-        .filter(|observation| names.contains(&observation.property))
-        .map(|observation| observation.value.trim())
-        .filter(|value| !value.is_empty())
-        .collect()
+        .filter(|observation| observation.property == name)
+        .map(|observation| observation.value.trim());
+
+    let value = observations.next()?;
+    if value.is_empty() || observations.next().is_some() {
+        return None;
+    }
+
+    Some(value.to_owned())
 }
 
 fn add_exact_check(
@@ -102,36 +112,28 @@ pub fn evaluate_firmware_preflight(
         &mut checks,
         "Device manufacturer",
         "motorola",
-        property_values(identity, &["ro.product.manufacturer"])
-            .first()
-            .map(|value| (*value).to_owned()),
+        unique_property_value(identity, "ro.product.manufacturer"),
         "Manufacturer string from Android properties; not cryptographic device attestation.",
     );
     add_exact_check(
         &mut checks,
         "Device codename",
         "blackjack",
-        property_values(identity, &["ro.product.device"])
-            .first()
-            .map(|value| (*value).to_owned()),
+        unique_property_value(identity, "ro.product.device"),
         "Product codename expected for the target variant.",
     );
     add_exact_check(
         &mut checks,
         "Hardware SKU",
         "XT2055-2",
-        property_values(identity, &["ro.boot.hardware.sku"])
-            .first()
-            .map(|value| (*value).to_owned()),
+        unique_property_value(identity, "ro.boot.hardware.sku"),
         "Hardware SKU reported by ro.boot.hardware.sku; the product.hardware.sku property is not treated as the model SKU.",
     );
     add_exact_check(
         &mut checks,
         "MediaTek platform",
         "mt6765",
-        property_values(identity, &["ro.board.platform"])
-            .first()
-            .map(|value| (*value).to_owned()),
+        unique_property_value(identity, "ro.board.platform"),
         "SoC platform reported by Android; family match alone does not prove package compatibility.",
     );
 
@@ -247,9 +249,7 @@ pub fn evaluate_firmware_preflight(
         ),
     }
 
-    let lock_value = property_values(identity, &["ro.boot.flash.locked"])
-        .first()
-        .map(|value| (*value).to_owned());
+    let lock_value = unique_property_value(identity, "ro.boot.flash.locked");
     let lock_status = match lock_value.as_deref() {
         Some("1") => CheckStatus::Information,
         Some("0") => CheckStatus::Warning,
@@ -264,9 +264,7 @@ pub fn evaluate_firmware_preflight(
         "A locked state does not prove this package is accepted or that the vendor signature authorizes flashing.",
     );
 
-    let vbmeta_value = property_values(identity, &["ro.boot.vbmeta.device_state"])
-        .first()
-        .map(|value| (*value).to_owned());
+    let vbmeta_value = unique_property_value(identity, "ro.boot.vbmeta.device_state");
     let vbmeta_status = match vbmeta_value.as_deref() {
         Some(value) if value.eq_ignore_ascii_case("locked") => CheckStatus::Information,
         Some(value) if value.eq_ignore_ascii_case("unlocked") => CheckStatus::Warning,
@@ -596,6 +594,40 @@ mod tests {
 
         assert_eq!(report.disposition, PreflightDisposition::Incomplete);
         assert!(!report.write_operations_enabled);
+    }
+
+    #[test]
+    fn duplicate_identity_property_is_ambiguous_and_fails_closed() {
+        let mut device = identity();
+        device.properties.push(PropertyObservation {
+            property: "ro.boot.hardware.sku",
+            value: "XT2055-1".to_owned(),
+        });
+
+        let report = evaluate_firmware_preflight(&device, &firmware());
+        assert_eq!(report.disposition, PreflightDisposition::Incomplete);
+        assert!(!report.write_operations_enabled);
+        assert!(report.checks.iter().any(|check| {
+            check.name == "Hardware SKU"
+                && check.status == CheckStatus::Unknown
+                && check.observed.is_none()
+        }));
+    }
+
+    #[test]
+    fn duplicate_matching_identity_property_is_still_ambiguous() {
+        let mut device = identity();
+        device.properties.push(PropertyObservation {
+            property: "ro.product.device",
+            value: "blackjack".to_owned(),
+        });
+
+        let report = evaluate_firmware_preflight(&device, &firmware());
+        assert_eq!(report.disposition, PreflightDisposition::Incomplete);
+        assert!(!report.write_operations_enabled);
+        assert!(report.checks.iter().any(|check| {
+            check.name == "Device codename" && check.status == CheckStatus::Unknown
+        }));
     }
 
     #[test]
