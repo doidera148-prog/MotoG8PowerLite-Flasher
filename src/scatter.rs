@@ -392,7 +392,8 @@ mod tests {
             "images/../boot.img",
             "images/",
             "images:stream/boot.img",
-            "images/boot.img\n",
+            "images/boot\t.img",
+            "images/boot\r.img",
         ] {
             let input = format!(
                 "- partition_index: SYS0\n  partition_name: boot\n  file_name: {value}\n  is_download: true\n"
