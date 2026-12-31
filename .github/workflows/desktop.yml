@@ -2,7 +2,7 @@ name: Desktop shell
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/read-only-scatter-inventory]
     paths:
       - "src-tauri/**"
       - "web/**"
