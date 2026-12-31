@@ -39,6 +39,12 @@ struct MediaTekUsbDeviceSummary {
 }
 
 #[derive(Serialize)]
+struct MediaTekUsbDiscoverySummary {
+    devices: Vec<MediaTekUsbDeviceSummary>,
+    warnings: Vec<String>,
+}
+
+#[derive(Serialize)]
 struct FirmwareSummary {
     archive_size: u64,
     sha256: String,
@@ -195,10 +201,10 @@ async fn discover_devices() -> DeviceSummary {
 }
 
 #[tauri::command]
-async fn inspect_mediatek_usb() -> Result<Vec<MediaTekUsbDeviceSummary>, String> {
+async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        discover_mediatek_usb_devices().map(|devices| {
-            devices
+        discover_mediatek_usb_devices().map(|discovery| {
+            let devices = discovery.devices
                 .into_iter()
                 .map(|device| MediaTekUsbDeviceSummary {
                     vendor_id: format!("{:04x}", device.vendor_id),
@@ -221,7 +227,11 @@ async fn inspect_mediatek_usb() -> Result<Vec<MediaTekUsbDeviceSummary>, String>
                         })
                         .collect(),
                 })
-                .collect()
+                .collect();
+            MediaTekUsbDiscoverySummary {
+                devices,
+                warnings: discovery.warnings,
+            }
         })
     })
     .await
