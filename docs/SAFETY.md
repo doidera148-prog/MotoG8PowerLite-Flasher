@@ -33,8 +33,9 @@ Unknown, conflicting, or incomplete identity data must fail closed.
 ## Firmware inspection
 
 - Never execute scripts or binaries contained in a firmware package.
-- Reject path traversal and unsafe archive entries.
-- Bound archive entry count, expanded size, and compression ratio.
+- Reject path traversal, absolute paths, drive-prefixed paths, backslash-based paths, and NUL-containing archive entry names.
+- Bound archive size, entry count, individual and aggregate expanded sizes, and compression ratio.
+- Hash and inspect through the same open file handle to reduce path-replacement inconsistencies.
 - Compute cryptographic hashes and report them.
 - A hash is meaningful for authenticity only when compared with a trustworthy, independently obtained reference.
 - Do not commit proprietary firmware or device images to this repository.
