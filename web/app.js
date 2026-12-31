@@ -127,7 +127,44 @@ function renderFirmware(report) {
     detail.textContent = String(value);
     list.append(term, detail);
   }
-  firmwareResult.replaceChildren(list);
+  const content = [list];
+  if (Array.isArray(report.scatter_file_references) && report.scatter_file_references.length > 0) {
+    const heading = document.createElement("h3");
+    heading.textContent = "Vínculo entre partições e imagens";
+    const note = document.createElement("p");
+    note.textContent = "Correspondência exata com entradas não-diretório do ZIP. Uma imagem pode ser compartilhada por várias partições; isso é informativo, não um erro automático.";
+    const table = document.createElement("table");
+    const header = document.createElement("tr");
+    for (const label of ["Partição", "Arquivo no ZIP", "Disponibilidade", "Referências"]) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      header.append(cell);
+    }
+    const thead = document.createElement("thead");
+    thead.append(header);
+    const tbody = document.createElement("tbody");
+    for (const reference of report.scatter_file_references) {
+      const row = document.createElement("tr");
+      const values = [
+        reference.partition_name,
+        reference.file_name,
+        reference.present ? "Presente" : "Ausente",
+        reference.referenced_by_partitions > 1
+          ? `Compartilhada por ${reference.referenced_by_partitions} partições`
+          : "Referência única"
+      ];
+      for (const value of values) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        row.append(cell);
+      }
+      tbody.append(row);
+    }
+    table.append(thead, tbody);
+    content.push(heading, note, table);
+  }
+  firmwareResult.replaceChildren(...content);
   firmwareResult.dataset.state = "success";
 }
 
