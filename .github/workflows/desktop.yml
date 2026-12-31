@@ -16,6 +16,9 @@ on:
     branches: [main, feature/read-only-scatter-inventory]
     paths:
       - "src-tauri/**"
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "web/**"
       - "package.json"
       - "vite.config.js"
@@ -26,6 +29,30 @@ permissions:
   contents: read
 
 jobs:
+
+  windows-desktop-check:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Check Tauri backend
+        run: cargo check --manifest-path src-tauri/Cargo.toml
+
   linux-desktop-check:
     runs-on: ubuntu-latest
     steps:
