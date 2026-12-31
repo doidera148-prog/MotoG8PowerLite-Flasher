@@ -34,7 +34,7 @@ Unknown, conflicting, or incomplete identity data must fail closed.
 
 - Never execute scripts or binaries contained in a firmware package.
 - Reject path traversal, absolute paths, drive-prefixed paths, backslash-based paths, and NUL-containing archive entry names.
-- Bound archive size, entry count, individual and aggregate expanded sizes, and compression ratio.
+- Bound archive size (8 GiB), entry count (20,000), individual expanded size (8 GiB), aggregate expanded size (16 GiB), and per-entry compression ratio (10,000:1).
 - Hash and inspect through the same open file handle to reduce path-replacement inconsistencies.
 - Compute cryptographic hashes and report them.
 - A hash is meaningful for authenticity only when compared with a trustworthy, independently obtained reference.
