@@ -384,12 +384,61 @@ pub fn inspect_xt2055_sparse_entries(
     path: &Path,
 ) -> Result<Vec<SparseEntryInspection>, FirmwareInspectionError> {
     let file = File::open(path).map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
-    let mut archive = ZipArchive::new(file).map_err(|_| FirmwareInspectionError::InvalidZip)?;
-    let mut reports = Vec::with_capacity(3);
+    let metadata = file
+        .metadata()
+        .map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
+    if !metadata.is_file() {
+        return Err(FirmwareInspectionError::InvalidZip);
+    }
+    if metadata.len() > MAX_ARCHIVE_BYTES {
+        return Err(FirmwareInspectionError::ArchiveTooLarge);
+    }
 
-    for name in ["userdata.img", "system.img", "system_other.img"] {
-        match archive.by_name(name) {
-            Ok(mut entry) => {
+    let mut archive = ZipArchive::new(file).map_err(|_| FirmwareInspectionError::InvalidZip)?;
+    if archive.len() > MAX_ENTRY_COUNT {
+        return Err(FirmwareInspectionError::TooManyEntries);
+    }
+
+    let mut names = HashSet::with_capacity(archive.len());
+    let mut total_uncompressed_size = 0_u64;
+    let mut selected_indices = [None; 3];
+    let selected_names = ["userdata.img", "system.img", "system_other.img"];
+
+    for index in 0..archive.len() {
+        let entry = archive
+            .by_index(index)
+            .map_err(|_| FirmwareInspectionError::InvalidZip)?;
+        let name = entry.name().to_owned();
+        validate_entry_name(&name)?;
+        if !names.insert(name.clone()) {
+            return Err(FirmwareInspectionError::DuplicateEntryName);
+        }
+
+        let compressed_size = entry.compressed_size();
+        let uncompressed_size = entry.size();
+        validate_entry_sizes(compressed_size, uncompressed_size)?;
+        total_uncompressed_size = total_uncompressed_size
+            .checked_add(uncompressed_size)
+            .ok_or(FirmwareInspectionError::TotalUncompressedSizeTooLarge)?;
+        if total_uncompressed_size > MAX_TOTAL_UNCOMPRESSED_BYTES {
+            return Err(FirmwareInspectionError::TotalUncompressedSizeTooLarge);
+        }
+
+        if !entry.is_dir() {
+            if let Some(selected_index) = selected_names.iter().position(|candidate| *candidate == name)
+            {
+                selected_indices[selected_index] = Some(index);
+            }
+        }
+    }
+
+    let mut reports = Vec::with_capacity(selected_names.len());
+    for (name, index) in selected_names.into_iter().zip(selected_indices) {
+        match index {
+            Some(index) => {
+                let mut entry = archive
+                    .by_index(index)
+                    .map_err(|_| FirmwareInspectionError::SparseEntryReadFailed)?;
                 let report =
                     inspect_sparse(&mut entry).map_err(FirmwareInspectionError::SparseParse)?;
                 reports.push(SparseEntryInspection {
@@ -398,14 +447,11 @@ pub fn inspect_xt2055_sparse_entries(
                     report: Some(report),
                 });
             }
-            Err(zip::result::ZipError::FileNotFound) => {
-                reports.push(SparseEntryInspection {
-                    name: name.to_owned(),
-                    present: false,
-                    report: None,
-                });
-            }
-            Err(_) => return Err(FirmwareInspectionError::SparseEntryReadFailed),
+            None => reports.push(SparseEntryInspection {
+                name: name.to_owned(),
+                present: false,
+                report: None,
+            }),
         }
     }
 
