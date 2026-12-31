@@ -48,6 +48,14 @@ struct MediaTekUsbDiscoverySummary {
 }
 
 #[derive(Serialize)]
+struct ScatterFileReferenceSummary {
+    partition_name: String,
+    file_name: String,
+    present: bool,
+    referenced_by_partitions: usize,
+}
+
+#[derive(Serialize)]
 struct FirmwareSummary {
     archive_size: u64,
     sha256: String,
@@ -59,6 +67,7 @@ struct FirmwareSummary {
     scatter_partitions: usize,
     downloadable_images_present: usize,
     downloadable_images_missing: usize,
+    scatter_file_references: Vec<ScatterFileReferenceSummary>,
     authenticity: &'static str,
     write_operations_enabled: bool,
 }
@@ -264,6 +273,7 @@ async fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
             scatter_partitions,
             downloadable_images_present,
             downloadable_images_missing,
+            scatter_file_references,
         ) = match report.scatter.as_ref() {
             Some(scatter) => (
                 scatter.manifest.platform.clone(),
@@ -272,8 +282,14 @@ async fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
                 scatter.manifest.partitions.len(),
                 scatter.present_files.len(),
                 scatter.missing_files.len(),
+                scatter.partition_files.iter().map(|reference| ScatterFileReferenceSummary {
+                    partition_name: reference.partition_name.clone(),
+                    file_name: reference.file_name.clone(),
+                    present: reference.present,
+                    referenced_by_partitions: reference.referenced_by_partitions,
+                }).collect(),
             ),
-            None => (None, None, None, 0, 0, 0),
+            None => (None, None, None, 0, 0, 0, Vec::new()),
         };
 
         Ok(FirmwareSummary {
@@ -287,6 +303,7 @@ async fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
             scatter_partitions,
             downloadable_images_present,
             downloadable_images_missing,
+            scatter_file_references,
             authenticity: "Não verificada — inventário não autentica firmware",
             write_operations_enabled: false,
         })
