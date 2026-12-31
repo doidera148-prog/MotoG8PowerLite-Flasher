@@ -51,6 +51,7 @@ The current `firmware-inspect` CLI is a read-only bridge for validating local fi
 A first graphical shell is available in `src-tauri/` with a small Vite frontend in `web/`. It currently exposes read-only workflows:
 
 - Discover ADB and Fastboot devices without displaying serial numbers.
+- Passively enumerate MediaTek USB VID/PID and interface descriptors; identify only the documented `0E8D:2000` Preloader pair, leaving other IDs ambiguous.
 - Select a local firmware ZIP through the native desktop file dialog, or enter its path manually.
 - Inspect a local ZIP and show its SHA-256, archive inventory, and Scatter summary.
 - Explicitly inspect the allowlisted `userdata.img`, `system.img`, and `system_other.img` Sparse streams without extracting them; archive sizes, entry counts, compression ratios, and entry names are bounded.
