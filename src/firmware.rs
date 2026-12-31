@@ -54,6 +54,17 @@ pub struct FlashfileArchiveReport {
     pub missing_files: Vec<String>,
 }
 
+/// One downloadable Scatter partition and its exact ZIP-entry resolution.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScatterPartitionFile {
+    pub partition_name: String,
+    pub file_name: String,
+    pub present: bool,
+    /// Number of downloadable partitions that reference this exact filename.
+    /// Values greater than one are informational; shared payloads are not rejected.
+    pub referenced_by_partitions: usize,
+}
+
 /// Read-only inventory of the Scatter file and the downloadable image references it declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScatterArchiveReport {
@@ -62,6 +73,8 @@ pub struct ScatterArchiveReport {
     pub present_files: Vec<String>,
     /// Referenced image names with no exact non-directory ZIP entry.
     pub missing_files: Vec<String>,
+    /// Per-partition resolution, retaining legitimate shared image references.
+    pub partition_files: Vec<ScatterPartitionFile>,
 }
 
 /// Result of an explicit full-payload integrity pass. This validates ZIP stream CRC-32
@@ -337,23 +350,41 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             .collect();
         let mut present_files = Vec::new();
         let mut missing_files = Vec::new();
-        for partition in manifest
+        let downloadable_partitions: Vec<_> = manifest
             .partitions
             .iter()
             .filter(|partition| partition.download)
-        {
-            if let Some(file_name) = partition.file_name.as_ref() {
-                if available_files.contains(file_name.as_str()) {
-                    present_files.push(file_name.clone());
-                } else {
-                    missing_files.push(file_name.clone());
-                }
+            .filter_map(|partition| {
+                partition
+                    .file_name
+                    .as_ref()
+                    .map(|file_name| (partition.name.clone(), file_name.clone()))
+            })
+            .collect();
+        let mut reference_counts = std::collections::HashMap::new();
+        for (_, file_name) in &downloadable_partitions {
+            *reference_counts.entry(file_name.as_str()).or_insert(0_usize) += 1;
+        }
+        let mut partition_files = Vec::with_capacity(downloadable_partitions.len());
+        for (partition_name, file_name) in downloadable_partitions {
+            let present = available_files.contains(file_name.as_str());
+            if present {
+                present_files.push(file_name.clone());
+            } else {
+                missing_files.push(file_name.clone());
             }
+            partition_files.push(ScatterPartitionFile {
+                partition_name,
+                referenced_by_partitions: reference_counts[file_name.as_str()],
+                file_name,
+                present,
+            });
         }
         Some(ScatterArchiveReport {
             manifest,
             present_files,
             missing_files,
+            partition_files,
         })
     } else {
         None
@@ -754,6 +785,13 @@ mod tests {
         assert_eq!(scatter_report.manifest.partitions.len(), 3);
         assert_eq!(scatter_report.present_files, ["boot.img"]);
         assert_eq!(scatter_report.missing_files, ["vendor.img"]);
+        assert_eq!(scatter_report.partition_files.len(), 2);
+        assert_eq!(scatter_report.partition_files[0].partition_name, "boot_a");
+        assert_eq!(scatter_report.partition_files[0].file_name, "boot.img");
+        assert!(scatter_report.partition_files[0].present);
+        assert_eq!(scatter_report.partition_files[0].referenced_by_partitions, 1);
+        assert_eq!(scatter_report.partition_files[1].partition_name, "vendor_a");
+        assert!(!scatter_report.partition_files[1].present);
     }
 
     #[test]
