@@ -157,3 +157,12 @@ The `flashfile` module exposes `parse_flashfile_xml(&[u8])` and performs bounded
 Input is limited to 4 MiB, 50,000 XML events, nesting depth 64, 64 attributes per element, 4 KiB per recognized metadata value, and 4,096 collected references. DTD declarations are rejected. File references are treated as untrusted archive metadata; absolute paths, traversal components, drive-prefixed paths, backslashes, and NUL bytes are rejected.
 
 This parser does not extract referenced files, execute or translate commands, verify signatures, establish package provenance, or decide device compatibility. It is an inventory aid only. The exact XT2055-2 firmware package schema still requires validation against a legally obtained, trusted package fixture before adding schema-specific interpretation.
+
+
+## Integrated read-only flashfile ZIP inventory
+
+The ZIP inspector now searches the archive inventory for a unique, non-directory entry whose basename is `flashfile.xml` (case-insensitive). If found, it reads that entry directly from the open ZIP archive without extracting it, enforces a 4 MiB decompressed-byte limit, and passes the bytes to the bounded XML parser. More than one candidate is rejected as ambiguous; an archive without a candidate remains inspectable and reports no parsed manifest.
+
+The resulting `FlashfileArchiveReport` compares each unique XML file reference against exact, case-sensitive non-directory ZIP entry names and separates present from missing references. References are not normalized into filesystem paths, resolved outside the archive, or executed. A present reference is only an inventory match: it does not establish that the file is a valid image, that its contents match a signature or hash, or that the operation is appropriate for XT2055-2.
+
+The manifest remains untrusted metadata. The integration does not extract package contents, interpret command syntax, validate Motorola package authenticity, infer device compatibility, select a transport, or authorize any write operation.
