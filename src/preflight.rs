@@ -566,9 +566,10 @@ mod tests {
 
         assert_eq!(report.disposition, PreflightDisposition::Incomplete);
         assert!(!report.write_operations_enabled);
-        assert!(report.checks.iter().any(|check| {
-            check.name == "Hardware SKU" && check.status == CheckStatus::Unknown
-        }));
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| { check.name == "Hardware SKU" && check.status == CheckStatus::Unknown }));
     }
 
     #[test]
