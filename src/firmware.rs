@@ -7,7 +7,10 @@ use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
+use crate::flashfile::{parse_flashfile_xml, FlashfileManifest, FlashfileParseError};
 use zip::ZipArchive;
+
+const MAX_FLASHFILE_XML_BYTES: u64 = 4 * 1024 * 1024;
 
 const MAX_ARCHIVE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_ENTRY_COUNT: usize = 20_000;
@@ -32,6 +35,17 @@ pub struct FirmwareInspection {
     pub sha256: String,
     pub entries: Vec<FirmwareEntry>,
     pub total_uncompressed_size: u64,
+    /// Parsed metadata from a unique flashfile.xml entry, if the archive contains one.
+    pub flashfile: Option<FlashfileArchiveReport>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FlashfileArchiveReport {
+    pub manifest: FlashfileManifest,
+    /// Exact archive entry names referenced by the XML and present as non-directory entries.
+    pub present_files: Vec<String>,
+    /// Exact archive entry names referenced by the XML but absent from the ZIP inventory.
+    pub missing_files: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +59,10 @@ pub enum FirmwareInspectionError {
     UnsafeEntryName,
     InvalidZip,
     HashReadFailed,
+    AmbiguousFlashfileManifest,
+    FlashfileTooLarge,
+    FlashfileReadFailed,
+    FlashfileParse(FlashfileParseError),
 }
 
 fn sha256_reader<R: Read>(
@@ -162,6 +180,7 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
 
     let mut entries = Vec::with_capacity(archive.len());
     let mut total_uncompressed_size = 0_u64;
+    let mut flashfile_index = None;
 
     for index in 0..archive.len() {
         let entry = archive
@@ -181,20 +200,76 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             return Err(FirmwareInspectionError::TotalUncompressedSizeTooLarge);
         }
 
+        let is_directory = entry.is_dir();
+        if !is_directory
+            && name
+                .rsplit('/')
+                .next()
+                .is_some_and(|base| base.eq_ignore_ascii_case("flashfile.xml"))
+        {
+            if flashfile_index.replace(index).is_some() {
+                return Err(FirmwareInspectionError::AmbiguousFlashfileManifest);
+            }
+        }
+
         entries.push(FirmwareEntry {
             name,
             compressed_size,
             uncompressed_size,
             crc32: entry.crc32(),
-            is_directory: entry.is_dir(),
+            is_directory,
         });
     }
+
+    // Read only the manifest, through the already-open archive. Never extract it.
+    let flashfile = if let Some(index) = flashfile_index {
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|_| FirmwareInspectionError::InvalidZip)?;
+        if entry.size() > MAX_FLASHFILE_XML_BYTES {
+            return Err(FirmwareInspectionError::FlashfileTooLarge);
+        }
+
+        let mut xml = Vec::with_capacity(entry.size() as usize);
+        entry
+            .by_ref()
+            .take(MAX_FLASHFILE_XML_BYTES + 1)
+            .read_to_end(&mut xml)
+            .map_err(|_| FirmwareInspectionError::FlashfileReadFailed)?;
+        if xml.len() as u64 > MAX_FLASHFILE_XML_BYTES {
+            return Err(FirmwareInspectionError::FlashfileTooLarge);
+        }
+
+        let manifest = parse_flashfile_xml(&xml)
+            .map_err(FirmwareInspectionError::FlashfileParse)?;
+        let mut present_files = Vec::new();
+        let mut missing_files = Vec::new();
+        for referenced in &manifest.referenced_files {
+            if entries
+                .iter()
+                .any(|item| !item.is_directory && item.name == *referenced)
+            {
+                present_files.push(referenced.clone());
+            } else {
+                missing_files.push(referenced.clone());
+            }
+        }
+
+        Some(FlashfileArchiveReport {
+            manifest,
+            present_files,
+            missing_files,
+        })
+    } else {
+        None
+    };
 
     Ok(FirmwareInspection {
         archive_size,
         sha256,
         entries,
         total_uncompressed_size,
+        flashfile,
     })
 }
 
@@ -202,7 +277,7 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
 mod tests {
     use super::{
         sha256_reader, validate_entry_name, validate_entry_sizes, FirmwareInspectionError,
-        MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO,
+        MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
     };
     use std::io::Cursor;
 
@@ -225,6 +300,11 @@ mod tests {
     #[test]
     fn archive_limit_is_finite_and_supports_large_factory_packages() {
         assert_eq!(MAX_ARCHIVE_BYTES, 8 * 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn flashfile_xml_limit_matches_parser_limit() {
+        assert_eq!(MAX_FLASHFILE_XML_BYTES, 4 * 1024 * 1024);
     }
 
     #[test]
