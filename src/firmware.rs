@@ -6,6 +6,7 @@
 use crate::flashfile::{parse_flashfile_xml, FlashfileManifest, FlashfileParseError};
 use sha2::{Digest, Sha256};
 use std::fs::File;
+use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use zip::ZipArchive;
@@ -57,6 +58,7 @@ pub enum FirmwareInspectionError {
     TotalUncompressedSizeTooLarge,
     CompressionRatioTooHigh,
     UnsafeEntryName,
+    DuplicateEntryName,
     InvalidZip,
     HashReadFailed,
     AmbiguousFlashfileManifest,
@@ -179,6 +181,7 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
     }
 
     let mut entries = Vec::with_capacity(archive.len());
+    let mut entry_names = HashSet::with_capacity(archive.len());
     let mut total_uncompressed_size = 0_u64;
     let mut flashfile_index = None;
 
@@ -188,6 +191,9 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             .map_err(|_| FirmwareInspectionError::InvalidZip)?;
         let name = entry.name().to_owned();
         validate_entry_name(&name)?;
+        if !entry_names.insert(name.clone()) {
+            return Err(FirmwareInspectionError::DuplicateEntryName);
+        }
 
         let compressed_size = entry.compressed_size();
         let uncompressed_size = entry.size();
@@ -241,13 +247,15 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
 
         let manifest =
             parse_flashfile_xml(&xml).map_err(FirmwareInspectionError::FlashfileParse)?;
+        let available_files: HashSet<&str> = entries
+            .iter()
+            .filter(|item| !item.is_directory)
+            .map(|item| item.name.as_str())
+            .collect();
         let mut present_files = Vec::new();
         let mut missing_files = Vec::new();
         for referenced in &manifest.referenced_files {
-            if entries
-                .iter()
-                .any(|item| !item.is_directory && item.name == *referenced)
-            {
+            if available_files.contains(referenced.as_str()) {
                 present_files.push(referenced.clone());
             } else {
                 missing_files.push(referenced.clone());
@@ -357,6 +365,15 @@ mod tests {
             result,
             Err(FirmwareInspectionError::AmbiguousFlashfileManifest)
         );
+    }
+
+    #[test]
+    fn rejects_duplicate_archive_entry_names() {
+        let result = inspect_test_archive(&[
+            ("images/boot.img", b"first"),
+            ("images/boot.img", b"second"),
+        ]);
+        assert_eq!(result, Err(FirmwareInspectionError::DuplicateEntryName));
     }
 
     #[test]
