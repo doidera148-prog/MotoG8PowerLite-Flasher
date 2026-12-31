@@ -357,6 +357,10 @@ pub fn select_adb_device(device: &DetectedDevice) -> Result<SelectedAdbDevice, T
     })
 }
 
+fn identity_command_args<'a>(serial: &'a str, property: &'a str) -> [&'a str; 5] {
+    ["-s", serial, "shell", "getprop", property]
+}
+
 /// Collect a fixed allowlist of read-only Android properties for a selected ADB device.
 ///
 /// Obtain the selection with `select_adb_device` after `discover_adb_devices`.
@@ -364,8 +368,8 @@ pub fn select_adb_device(device: &DetectedDevice) -> Result<SelectedAdbDevice, T
 pub fn read_device_identity(device: &SelectedAdbDevice) -> Result<DeviceIdentity, ToolError> {
     let mut properties = Vec::with_capacity(IDENTITY_PROPERTIES.len());
     for property in IDENTITY_PROPERTIES {
-        let (status, stdout, stderr) =
-            run_fixed_command("adb", &["-s", &device.serial, "shell", "getprop", property])?;
+        let args = identity_command_args(&device.serial, property);
+        let (status, stdout, stderr) = run_fixed_command("adb", &args)?;
         ensure_success("adb", status, stderr)?;
         properties.push(PropertyObservation {
             property,
@@ -379,9 +383,38 @@ pub fn read_device_identity(device: &SelectedAdbDevice) -> Result<DeviceIdentity
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_adb_devices, parse_fastboot_devices, select_adb_device, validate_adb_serial,
-        AdbState, DetectedDevice, ToolError, Transport,
+        identity_command_args, parse_adb_devices, parse_fastboot_devices, read_bounded,
+        select_adb_device, validate_adb_serial, AdbState, DetectedDevice, ToolError, Transport,
+        IDENTITY_PROPERTIES, MAX_CAPTURE_BYTES,
     };
+    use std::io::Cursor;
+
+    #[test]
+    fn bounded_reader_preserves_output_within_limit() {
+        let output = b"read-only diagnostic output";
+        let captured = read_bounded(Cursor::new(output)).expect("read cursor");
+
+        assert_eq!(captured.bytes, output);
+        assert!(!captured.truncated);
+    }
+
+    #[test]
+    fn bounded_reader_detects_output_over_limit() {
+        let output = vec![b'x'; MAX_CAPTURE_BYTES + 1];
+        let captured = read_bounded(Cursor::new(output)).expect("read oversized cursor");
+
+        assert_eq!(captured.bytes.len(), MAX_CAPTURE_BYTES);
+        assert!(captured.truncated);
+    }
+
+    #[test]
+    fn identity_command_uses_only_fixed_getprop_arguments() {
+        assert_eq!(
+            identity_command_args("TEST-SERIAL", "ro.product.model"),
+            ["-s", "TEST-SERIAL", "shell", "getprop", "ro.product.model"]
+        );
+        assert!(IDENTITY_PROPERTIES.contains(&"ro.product.model"));
+    }
 
     #[test]
     fn accepts_normal_adb_serials() {
