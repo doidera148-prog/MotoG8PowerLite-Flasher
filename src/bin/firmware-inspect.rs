@@ -117,7 +117,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!("No archive entries were extracted or executed.");
     println!("No device was contacted or modified.");
     println!("The signature artifact is only inventoried; it is never sent to a device.");
-    println!("This report does not verify Motorola authenticity, authorization, or flash compatibility.");
+    println!(
+        "This report does not verify Motorola authenticity, authorization, or flash compatibility."
+    );
 
     Ok(())
 }
