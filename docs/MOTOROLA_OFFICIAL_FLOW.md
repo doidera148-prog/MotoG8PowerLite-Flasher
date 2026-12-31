@@ -73,8 +73,8 @@ Keep these concepts separate:
 
 Implementation direction:
 1. Keep ADB and Fastboot discovery as separate read-only diagnostics. Fastboot must never be selected as the XT2055-2 firmware writer.
-2. Introduce a separate MediaTek transport domain only after its protocol and permitted operations are documented. Initial scope may be passive USB interface observation with VID/PID/interface descriptors only; do not send BROM sync, DA, auth, or memory commands.
-3. Model states explicitly as `NotDetected`, `PreloaderObserved`, `BootRomObserved`, `Ambiguous`, and `Unsupported`. USB identity is an observation, not cryptographic device attestation.
+2. A separate passive MediaTek USB observer is now implemented with libusb enumeration. It reads only VID, PID, and interface descriptors; it does not open a device handle, claim an interface, read USB serial strings, or send control/bulk transfers. The public Android usb.ids source identifies `0E8D:2000` as `MT65xx Preloader`, so that exact pair is labeled Preloader. Other MediaTek VID devices remain `Ambiguous`; no BROM PID is guessed. Do not send BROM sync, DA, auth, or memory commands.
+3. The current UI reports no visible MediaTek VID device, `PreloaderObserved`, or `Ambiguous`. `BootRomObserved` remains unavailable until a reliable public/authorized descriptor mapping for this exact service mode is established. USB identity is an observation, not cryptographic device attestation.
 4. Before any active handshake in this independent application, establish the permitted integration boundary for the official Motorola/authorized-service workflow and exact XT2055-2 variant, including approved host tool, DA provenance, authentication requirements, supported firmware/channel, and recovery/failure behavior. Do not reproduce private LMST internals.
 5. Do not infer a partition write plan from `is_download`, Scatter addresses, file names, or `signature_frp`. The existing ZIP/Scatter parser remains inventory-only.
 6. Keep all write operations disabled. The current package's `signature_frp` artifact is not validated and must never be sent to the device by this application.
@@ -88,4 +88,5 @@ Public third-party references are useful only as leads, not as authorization:
 - [Software Fix download and system requirements](https://support.lenovo.com/us/en/downloads/DS101291)
 - [Software Fix user guide and recovery flows](https://support.lenovo.com/br/pt/solutions/ht102605-how-to-use-rescue-and-smart-assistant-lenovo-moto-smart-assistant-smart-device-with-android-system)
 - [Motorola RSD official LMST troubleshooting portal — BROM and Preloader diagnostics](https://rsd.motorola.com/cs/servlets/guides?action=viewAllGuides)
+- [Android Open Source Project `usb.ids` — MediaTek VID and MT65xx Preloader PID](https://android.googlesource.com/platform/external/usb-ids/+/refs/heads/android17-release/usb.ids)
 - [Motorola help: install and set up RSA](https://help.motorola.com/hc/apps/service/rsa/58/en-us/CGT1908244451.html)
