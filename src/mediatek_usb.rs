@@ -50,11 +50,13 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
     let candidates = devices.iter().map(|device| {
         let descriptor = device
             .device_descriptor()
-            .map(|descriptor| (
-                descriptor.vendor_id(),
-                descriptor.product_id(),
-                descriptor.num_configurations(),
-            ))
+            .map(|descriptor| {
+                (
+                    descriptor.vendor_id(),
+                    descriptor.product_id(),
+                    descriptor.num_configurations(),
+                )
+            })
             .map_err(|_| ());
         (device, descriptor)
     });
@@ -66,29 +68,27 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
             continue;
         }
 
-        let configurations = (0..num_configurations)
-            .map(|configuration_index| {
-                let interfaces = device
-                    .config_descriptor(configuration_index)
-                    .map(|configuration| {
-                        configuration
-                            .interfaces()
-                            .flat_map(|interface| interface.descriptors())
-                            .map(|alternate| MediaTekUsbInterface {
-                                configuration: configuration_index,
-                                interface_number: alternate.interface_number(),
-                                alternate_setting: alternate.setting_number(),
-                                class_code: alternate.class_code(),
-                                subclass_code: alternate.sub_class_code(),
-                                protocol_code: alternate.protocol_code(),
-                            })
-                            .collect()
-                    })
-                    .map_err(|_| ());
-                (configuration_index, interfaces)
-            });
-        let (interfaces, descriptor_warnings) =
-            collect_configuration_interfaces(configurations);
+        let configurations = (0..num_configurations).map(|configuration_index| {
+            let interfaces = device
+                .config_descriptor(configuration_index)
+                .map(|configuration| {
+                    configuration
+                        .interfaces()
+                        .flat_map(|interface| interface.descriptors())
+                        .map(|alternate| MediaTekUsbInterface {
+                            configuration: configuration_index,
+                            interface_number: alternate.interface_number(),
+                            alternate_setting: alternate.setting_number(),
+                            class_code: alternate.class_code(),
+                            subclass_code: alternate.sub_class_code(),
+                            protocol_code: alternate.protocol_code(),
+                        })
+                        .collect()
+                })
+                .map_err(|_| ());
+            (configuration_index, interfaces)
+        });
+        let (interfaces, descriptor_warnings) = collect_configuration_interfaces(configurations);
 
         observations.push(MediaTekUsbDevice {
             vendor_id,
@@ -178,7 +178,10 @@ mod tests {
 
         assert_eq!(
             devices,
-            vec![("device-a", 0x0e8d, 0x2000, 1), ("device-c", 0x1234, 0x5678, 1)]
+            vec![
+                ("device-a", 0x0e8d, 0x2000, 1),
+                ("device-c", 0x1234, 0x5678, 1)
+            ]
         );
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("descritor principal"));
