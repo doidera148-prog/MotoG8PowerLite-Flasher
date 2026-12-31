@@ -3,16 +3,19 @@ use std::path::PathBuf;
 use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package};
 use xt2055_diagnostics::preflight::{evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
 use xt2055_diagnostics::{
-    discover_adb_devices, discover_devices as discover, read_device_identity, select_adb_device,
-    AdbState,
+    discover_adb_devices, discover_devices as discover, read_device_identity,
+    read_fastboot_identity, select_adb_device, select_fastboot_device, AdbState,
 };
 
 #[derive(Serialize)]
 struct DeviceSummary {
     adb_devices: Vec<String>,
     fastboot_devices: usize,
+    fastboot_product: Option<String>,
+    fastboot_unlocked: Option<String>,
     adb_error: Option<String>,
     fastboot_error: Option<String>,
+    fastboot_identity_error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -74,8 +77,11 @@ async fn discover_devices() -> DeviceSummary {
             return DeviceSummary {
                 adb_devices: Vec::new(),
                 fastboot_devices: 0,
+                fastboot_product: None,
+                fastboot_unlocked: None,
                 adb_error: Some("Falha interna durante a descoberta ADB.".to_owned()),
                 fastboot_error: Some("Falha interna durante a descoberta Fastboot.".to_owned()),
+                fastboot_identity_error: None,
             };
         }
     };
@@ -99,16 +105,65 @@ async fn discover_devices() -> DeviceSummary {
         ),
         Err(_) => (Vec::new(), Some("Falha na consulta ADB. Verifique a instalação do platform-tools.".to_owned())),
     };
-    let (fastboot_devices, fastboot_error) = match report.fastboot {
-        Ok(devices) => (devices.len(), None),
-        Err(_) => (0, Some("Falha na consulta Fastboot. Verifique a instalação do platform-tools.".to_owned())),
+    let (
+        fastboot_devices,
+        fastboot_product,
+        fastboot_unlocked,
+        fastboot_error,
+        fastboot_identity_error,
+    ) = match report.fastboot {
+        Ok(devices) => {
+            let count = devices.len();
+            if count == 1 {
+                match select_fastboot_device(&devices[0])
+                    .and_then(|selected| read_fastboot_identity(&selected))
+                {
+                    Ok(identity) => (
+                        count,
+                        identity.product,
+                        identity.unlocked,
+                        None,
+                        None,
+                    ),
+                    Err(_) => (
+                        count,
+                        None,
+                        None,
+                        None,
+                        Some("Dispositivo detectado, mas não foi possível ler product/unlocked.".to_owned()),
+                    ),
+                }
+            } else {
+                (
+                    count,
+                    None,
+                    None,
+                    None,
+                    if count > 1 {
+                        Some("Mais de um dispositivo Fastboot; identidade não consultada para evitar ambiguidade.".to_owned())
+                    } else {
+                        None
+                    },
+                )
+            }
+        }
+        Err(_) => (
+            0,
+            None,
+            None,
+            Some("Falha na consulta Fastboot. Verifique a instalação do platform-tools.".to_owned()),
+            None,
+        ),
     };
 
     DeviceSummary {
         adb_devices,
         fastboot_devices,
+        fastboot_product,
+        fastboot_unlocked,
         adb_error,
         fastboot_error,
+        fastboot_identity_error,
     }
 }
 
