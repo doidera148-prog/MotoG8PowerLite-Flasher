@@ -2,7 +2,7 @@ name: Rust diagnostics
 
 on:
   push:
-    branches: [main, feature/read-only-scatter-inventory]
+    branches: [main, feature/read-only-scatter-inventory, feature/tauri-graphical-shell]
   pull_request:
     branches: [main, feature/read-only-scatter-inventory]
   workflow_dispatch:
