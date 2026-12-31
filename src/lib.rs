@@ -9,6 +9,7 @@ pub mod firmware;
 pub mod flashfile;
 pub mod preflight;
 pub mod scatter;
+pub mod sparse;
 use std::process::{Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::Duration;
