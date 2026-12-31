@@ -50,22 +50,19 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
     let candidates = devices.iter().map(|device| {
         let descriptor = device
             .device_descriptor()
-            .map(|descriptor| (descriptor.vendor_id(), descriptor.product_id()))
+            .map(|descriptor| (\n                descriptor.vendor_id(),\n                descriptor.product_id(),\n                descriptor.num_configurations(),\n            ))
             .map_err(|_| ());
         (device, descriptor)
     });
     let (readable_devices, warnings) = collect_readable_device_descriptors(candidates);
     let mut observations = Vec::new();
 
-    for (device, vendor_id, product_id) in readable_devices {
+    for (device, vendor_id, product_id, num_configurations) in readable_devices {
         if vendor_id != MEDIATEK_VENDOR_ID {
             continue;
         }
 
-        let configurations = (0..device
-            .device_descriptor()
-            .map_err(|_| "O descritor USB MediaTek deixou de estar disponível durante a leitura.".to_owned())?
-            .num_configurations())
+        let configurations = (0..num_configurations)
             .map(|configuration_index| {
                 let interfaces = device
                     .config_descriptor(configuration_index)
@@ -106,14 +103,14 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
 
 /// Keep readable devices when an individual device descriptor cannot be read.
 fn collect_readable_device_descriptors<T>(
-    candidates: impl IntoIterator<Item = (T, Result<(u16, u16), ()>)>,
-) -> (Vec<(T, u16, u16)>, Vec<String>) {
+    candidates: impl IntoIterator<Item = (T, Result<(u16, u16, u8), ()>)>,
+) -> (Vec<(T, u16, u16, u8)>, Vec<String>) {
     let mut readable = Vec::new();
     let mut warnings = Vec::new();
 
     for (device, result) in candidates {
         match result {
-            Ok((vendor_id, product_id)) => readable.push((device, vendor_id, product_id)),
+            Ok((vendor_id, product_id, num_configurations)) => {\n                readable.push((device, vendor_id, product_id, num_configurations));\n            }
             Err(()) => warnings.push(
                 "Um dispositivo USB foi enumerado, mas seu descritor principal não pôde ser lido; ele foi ignorado.".to_owned(),
             ),
@@ -168,14 +165,14 @@ mod tests {
     #[test]
     fn partial_device_descriptor_failure_preserves_readable_devices_and_warning() {
         let (devices, warnings) = collect_readable_device_descriptors(vec![
-            ("device-a", Ok((0x0e8d, 0x2000))),
+            ("device-a", Ok((0x0e8d, 0x2000, 1))),
             ("device-b", Err(())),
-            ("device-c", Ok((0x1234, 0x5678))),
+            ("device-c", Ok((0x1234, 0x5678, 1))),
         ]);
 
         assert_eq!(
             devices,
-            vec![("device-a", 0x0e8d, 0x2000), ("device-c", 0x1234, 0x5678)]
+            vec![("device-a", 0x0e8d, 0x2000, 1), ("device-c", 0x1234, 0x5678, 1)]
         );
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("descritor principal"));
