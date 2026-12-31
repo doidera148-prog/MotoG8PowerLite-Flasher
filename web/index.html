@@ -28,7 +28,7 @@
       <div id="device-state" class="empty-state" role="status">Aguardando verificação do dispositivo.</div>
       <p class="hint">ADB e Fastboot são consultados apenas para diagnóstico. Números de série não são exibidos.</p>
       <div class="sparse-heading">
-        <div><h3>Observação passiva MediaTek USB</h3><p class="hint">Lê somente VID, PID e descritores de interface; não abre o dispositivo, não reivindica interfaces e não envia pacotes USB. O PID 0E8D:2000 é identificado como Preloader. Outros IDs MediaTek ficam ambíguos; BROM não é inferido por aproximação.</p></div>
+        <div><h3>Observação passiva MediaTek USB</h3><p class="hint">Lê somente VID, PID e descritores de interface; não abre o dispositivo, não reivindica interfaces e não envia pacotes USB. O PID 0E8D:2000 é identificado como Preloader pelo AOSP. O PID 0E8D:0003 é classificado provisoriamente como BROM com base em relatos comunitários específicos do XT2055-2/MT6765; isso não é atestado criptográfico. Outros IDs MediaTek ficam ambíguos.</p></div>
         <button id="inspect-mediatek-usb" class="button secondary">Observar USB MediaTek</button>
       </div>
       <div id="mediatek-usb-result" class="result empty-state" role="status">A observação USB MediaTek ainda não foi executada.</div>
