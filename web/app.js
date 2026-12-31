@@ -339,3 +339,81 @@ preflightButton.addEventListener("click", async () => {
     preflightButton.disabled = false;
   }
 });
+
+
+const integrationEvidence = [
+  {
+    gate: "Identidade e variante XT2055-2",
+    status: "Parcial",
+    detail: "ADB/firmware já forneceram observações compatíveis com blackjack e MT6765; USB não atesta o modelo e a evidência não é criptográfica."
+  },
+  {
+    gate: "Escopo de integração autorizado",
+    status: "Bloqueado",
+    detail: "Não há contrato público verificado que autorize este aplicativo independente a executar o fluxo de serviço."
+  },
+  {
+    gate: "Procedência e integridade do DA",
+    status: "Pendente",
+    detail: "Nenhum DA aprovado para esta variante, origem verificável e digest autorizado foram estabelecidos."
+  },
+  {
+    gate: "Contrato SLA/DAA/SBC e autenticação",
+    status: "Pendente",
+    detail: "Protocolo, credenciais, respostas esperadas e limites de autorização não estão documentados para integração."
+  },
+  {
+    gate: "Transporte BROM e ciclo de sessão",
+    status: "Parcial",
+    detail: "BROM é o caminho de recuperação definido para o projeto; transporte ativo, handshake e ciclo de sessão continuam não implementados."
+  },
+  {
+    gate: "Firmware e mapa de partições",
+    status: "Parcial",
+    detail: "Inventário ZIP/Scatter/Sparse e CRC podem validar estrutura; autenticidade, canal oficial e plano de escrita não foram aprovados."
+  },
+  {
+    gate: "Falhas e recuperação segura",
+    status: "Pendente",
+    detail: "Não existe procedimento autorizado documentado para timeout, desconexão, falha de autenticação ou recuperação de sessão."
+  },
+  {
+    gate: "Testes e controles de release",
+    status: "Parcial",
+    detail: "CI cobre diagnósticos e shell desktop; testes ativos em hardware e revisão de operações destrutivas não estão aprovados."
+  }
+];
+
+function renderIntegrationEvidence() {
+  const target = document.querySelector("#integration-evidence");
+  const summary = document.createElement("p");
+  summary.className = "evidence-decision";
+  summary.textContent = "DECISÃO: NÃO APROVADO — transporte ativo e gravação permanecem desabilitados.";
+  const list = document.createElement("div");
+  list.className = "evidence-list";
+
+  for (const item of integrationEvidence) {
+    const row = document.createElement("section");
+    row.className = "evidence-item";
+    const heading = document.createElement("div");
+    heading.className = "evidence-heading";
+    const name = document.createElement("strong");
+    name.textContent = item.gate;
+    const status = document.createElement("span");
+    status.className = `evidence-status evidence-${item.status.toLowerCase()}`;
+    status.textContent = item.status;
+    const detail = document.createElement("p");
+    detail.textContent = item.detail;
+    heading.append(name, status);
+    row.append(heading, detail);
+    list.append(row);
+  }
+
+  const note = document.createElement("p");
+  note.className = "hint";
+  note.textContent = "Este relatório é um retrato dos registros do repositório nesta versão, não uma verificação online ou certificação. Qualquer mudança de escopo exige revisão explícita e evidência documental.";
+  target.replaceChildren(summary, list, note);
+  target.dataset.state = "warning";
+}
+
+renderIntegrationEvidence();
