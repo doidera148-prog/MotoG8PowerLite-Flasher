@@ -26,9 +26,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let path = Path::new(&archive_path);
-    let report = inspect_zip_package(path).map_err(|error| {
-        io::Error::other(format!("firmware inspection failed: {error:?}"))
-    })?;
+    let report = inspect_zip_package(path)
+        .map_err(|error| io::Error::other(format!("firmware inspection failed: {error:?}")))?;
 
     println!("Firmware archive inventory (read-only)");
     println!("File: {}", path.display());
@@ -70,7 +69,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
         println!();
         println!("Downloadable image references (not flash instructions):");
-        for partition in manifest.partitions.iter().filter(|partition| partition.download) {
+        for partition in manifest
+            .partitions
+            .iter()
+            .filter(|partition| partition.download)
+        {
             if let Some(file_name) = partition.file_name.as_deref() {
                 let present = scatter.present_files.iter().any(|name| name == file_name);
                 println!(
