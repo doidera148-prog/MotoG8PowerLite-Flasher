@@ -299,6 +299,64 @@ fn parse_fastboot_devices(output: &str) -> Result<Vec<DetectedDevice>, ToolError
     Ok(devices)
 }
 
+/// A selected Fastboot device whose serial came from discovery and passed validation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectedFastbootDevice {
+    serial: String,
+}
+
+/// Read-only identity observations returned by Fastboot getvar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FastbootIdentity {
+    pub product: Option<String>,
+    pub unlocked: Option<String>,
+}
+
+fn fastboot_getvar_args<'a>(serial: &'a str, variable: &'a str) -> [&'a str; 4] {
+    ["-s", serial, "getvar", variable]
+}
+
+/// Select a discovered Fastboot device without exposing its serial to callers.
+pub fn select_fastboot_device(device: &DetectedDevice) -> Result<SelectedFastbootDevice, ToolError> {
+    if device.transport != Transport::Fastboot {
+        return Err(ToolError::InvalidDeviceTransport);
+    }
+    validate_adb_serial(&device.serial)?;
+    Ok(SelectedFastbootDevice {
+        serial: device.serial.clone(),
+    })
+}
+
+fn parse_fastboot_getvar(output: &str, variable: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let line = line.trim();
+        let line = line.strip_prefix("(bootloader)").unwrap_or(line).trim();
+        let (name, value) = line.split_once(':')?;
+        if name.trim() == variable {
+            let value = value.trim();
+            (!value.is_empty()).then(|| value.to_owned())
+        } else {
+            None
+        }
+    })
+}
+
+/// Read only the fixed Fastboot variables needed for device/firmware identification.
+pub fn read_fastboot_identity(device: &SelectedFastbootDevice) -> Result<FastbootIdentity, ToolError> {
+    let read_variable = |variable: &'static str| {
+        let args = fastboot_getvar_args(&device.serial, variable);
+        let (status, stdout, stderr) = run_fixed_command("fastboot", &args)?;
+        ensure_success("fastboot", status, stderr.clone())?;
+        let output = format!("{stdout}\n{stderr}");
+        Ok(parse_fastboot_getvar(&output, variable))
+    };
+
+    Ok(FastbootIdentity {
+        product: read_variable("product")?,
+        unlocked: read_variable("unlocked")?,
+    })
+}
+
 /// A single Android property captured through the fixed, read-only ADB getprop command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyObservation {
@@ -398,7 +456,7 @@ mod tests {
     use super::{
         identity_command_args, parse_adb_devices, parse_fastboot_devices, read_bounded,
         select_adb_device, validate_adb_serial, AdbState, DetectedDevice, ToolError, Transport,
-        IDENTITY_PROPERTIES, MAX_CAPTURE_BYTES,
+        parse_fastboot_getvar, select_fastboot_device,\n        IDENTITY_PROPERTIES, MAX_CAPTURE_BYTES,
     };
     use std::io::Cursor;
 
@@ -559,6 +617,46 @@ mod tests {
         assert_eq!(devices[0].serial, "ABC123");
         assert_eq!(devices[0].transport, Transport::Fastboot);
         assert_eq!(devices[0].details, ["fastboot"]);
+    }
+
+    #[test]
+    fn selects_only_discovered_fastboot_devices() {
+        let device = DetectedDevice {
+            serial: "ZX1A123456".to_owned(),
+            transport: Transport::Fastboot,
+            adb_state: None,
+            details: Vec::new(),
+        };
+        let selected = select_fastboot_device(&device).expect("discovered Fastboot device");
+        assert_eq!(selected.serial, "ZX1A123456");
+    }
+
+    #[test]
+    fn rejects_adb_devices_for_fastboot_identity() {
+        let device = DetectedDevice {
+            serial: "ZX1A123456".to_owned(),
+            transport: Transport::Adb,
+            adb_state: Some(AdbState::Device),
+            details: Vec::new(),
+        };
+        assert_eq!(
+            select_fastboot_device(&device),
+            Err(ToolError::InvalidDeviceTransport)
+        );
+    }
+
+    #[test]
+    fn parses_fastboot_getvar_from_stdout_or_stderr_formats() {
+        assert_eq!(
+            parse_fastboot_getvar("product: blackjack_64\n", "product"),
+            Some("blackjack_64".to_owned())
+        );
+        assert_eq!(
+            parse_fastboot_getvar("(bootloader) unlocked: no\r\n", "unlocked"),
+            Some("no".to_owned())
+        );
+        assert_eq!(parse_fastboot_getvar("product: x", "unlocked"), None);
+        assert_eq!(parse_fastboot_getvar("unlocked: ", "unlocked"), None);
     }
 
     #[test]
