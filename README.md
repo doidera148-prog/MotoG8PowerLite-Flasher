@@ -42,15 +42,25 @@ The initial implementation is planned as a Rust core with a Tauri 2 desktop shel
 
 The frontend is a presentation layer. It must not construct or execute device commands.
 
+## Motorola Software Fix reference
+
+Motorola/Lenovo's official Software Fix documentation describes a Windows application for device diagnosis and software reinstallation. Its documented phone-rescue path uses Fastboot; it also mentions a powered-off rescue path with manual firmware selection. The documentation does not disclose the low-level transport used by that powered-off path and does not establish that XT2055-2 is supported by it.
+
+This project uses the official workflow as a behavioral and safety reference, not as permission to reverse-engineer private services, bypass authentication, or assume that a MediaTek BROM/Preloader path is supported. Device-specific support and any authorized transport must be established independently before write capability is considered.
+
+Reference: [Lenovo/Motorola Software Fix instructions](https://support.lenovo.com/br/pt/solutions/ht102605).
+
 ## Development status
 
 1. [x] Repository initialized.
 2. [ ] Confirm exact hardware identity and variants supported by this project.
 3. [ ] Document authoritative device-specific firmware and bootloader procedures.
-4. [ ] Implement read-only ADB/Fastboot detection.
-5. [ ] Add fixture-based tests and CI.
+4. [x] Implement read-only ADB/Fastboot detection.
+5. [x] Add fixture-based tests and CI.
 6. [ ] Implement firmware package inspection and compatibility validation.
 7. [ ] Reassess whether any write operation can be safely supported.
+
+The read-only detection, fixture tests, formatting check, test suite, and Clippy checks passed on Linux and Windows in [CI run 21](https://github.com/doidera148-prog/MotoG8PowerLite-Flasher/actions/runs/52983959067). This validates the software checks, not hardware compatibility or flashing capability.
 
 ## Requirements
 
