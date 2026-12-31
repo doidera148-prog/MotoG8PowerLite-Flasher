@@ -63,3 +63,19 @@ footer { padding-top: 28px; text-align: center; font-size: 11px; }
   .sparse-entry dl { grid-template-columns: 1fr; gap: 2px; }
   .sparse-entry dd { margin-bottom: 7px; }
 }
+
+
+.evidence-report { padding: 16px; }
+.evidence-decision { margin: 0 0 14px; color: #f0c27a; font-weight: 800; }
+.evidence-list { display: grid; gap: 10px; }
+.evidence-item { padding: 12px 0; border-top: 1px solid #2b3949; }
+.evidence-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.evidence-heading strong { font-size: 13px; }
+.evidence-status { flex: 0 0 auto; border: 1px solid #526174; border-radius: 999px; padding: 4px 9px; color: #c6d1df; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.evidence-parcial { border-color: #8b713e; color: #f0c27a; }
+.evidence-pendente { border-color: #526174; color: #b9c5d3; }
+.evidence-bloqueado { border-color: #8b4e4e; color: #f0a2a2; }
+.evidence-item p { margin: 7px 0 0; color: #9eacbd; font-size: 12px; line-height: 1.55; }
+@media (max-width: 620px) {
+  .evidence-heading { align-items: flex-start; flex-direction: column; }
+}
