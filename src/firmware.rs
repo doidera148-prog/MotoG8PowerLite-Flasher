@@ -384,15 +384,14 @@ pub fn inspect_xt2055_sparse_entries(
     path: &Path,
 ) -> Result<Vec<SparseEntryInspection>, FirmwareInspectionError> {
     let file = File::open(path).map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
-    let mut archive =
-        ZipArchive::new(file).map_err(|_| FirmwareInspectionError::InvalidZip)?;
+    let mut archive = ZipArchive::new(file).map_err(|_| FirmwareInspectionError::InvalidZip)?;
     let mut reports = Vec::with_capacity(3);
 
     for name in ["userdata.img", "system.img", "system_other.img"] {
         match archive.by_name(name) {
             Ok(mut entry) => {
-                let report = inspect_sparse(&mut entry)
-                    .map_err(FirmwareInspectionError::SparseParse)?;
+                let report =
+                    inspect_sparse(&mut entry).map_err(FirmwareInspectionError::SparseParse)?;
                 reports.push(SparseEntryInspection {
                     name: name.to_owned(),
                     present: true,
