@@ -71,3 +71,67 @@ inspectButton.addEventListener("click", async () => {
     inspectButton.disabled = false;
   }
 });
+
+const sparseButton = document.querySelector("#inspect-sparse");
+const sparseResult = document.querySelector("#sparse-result");
+
+function formatBytes(value) {
+  return value == null ? "—" : `${Number(value).toLocaleString("pt-BR")} bytes`;
+}
+
+function renderSparse(entries) {
+  const container = document.createElement("div");
+  for (const entry of entries) {
+    const section = document.createElement("section");
+    section.className = "sparse-entry";
+    const heading = document.createElement("h3");
+    heading.textContent = entry.name;
+    section.append(heading);
+
+    if (!entry.present) {
+      const missing = document.createElement("p");
+      missing.textContent = "Não encontrada no ZIP.";
+      section.append(missing);
+    } else {
+      const values = [
+        ["Formato", entry.format ?? "Não identificado"],
+        ["Tamanho lógico", formatBytes(entry.logical_size)],
+        ["Bloco", entry.block_size ? `${entry.block_size.toLocaleString("pt-BR")} bytes` : "—"],
+        ["Blocos totais", entry.total_blocks?.toLocaleString("pt-BR") ?? "—"],
+        ["Chunks RAW", entry.raw_chunks?.toLocaleString("pt-BR") ?? "—"],
+        ["Blocos RAW", entry.raw_blocks?.toLocaleString("pt-BR") ?? "—"],
+        ["Chunks FILL", entry.fill_chunks?.toLocaleString("pt-BR") ?? "—"],
+        ["Blocos FILL", entry.fill_blocks?.toLocaleString("pt-BR") ?? "—"],
+        ["Chunks DONT_CARE", entry.dont_care_chunks?.toLocaleString("pt-BR") ?? "—"],
+        ["Blocos DONT_CARE", entry.dont_care_blocks?.toLocaleString("pt-BR") ?? "—"]
+      ];
+      const list = document.createElement("dl");
+      for (const [label, value] of values) {
+        const term = document.createElement("dt");
+        const detail = document.createElement("dd");
+        term.textContent = label;
+        detail.textContent = String(value);
+        list.append(term, detail);
+      }
+      section.append(list);
+    }
+    container.append(section);
+  }
+  sparseResult.replaceChildren(container);
+  sparseResult.dataset.state = "success";
+}
+
+sparseButton.addEventListener("click", async () => {
+  if (!invoke) return showError(sparseResult, "A análise está disponível no aplicativo desktop Tauri.");
+  const path = firmwarePath.value.trim();
+  if (!path) return showError(sparseResult, "Inspecione ou informe primeiro o caminho do firmware ZIP.");
+  sparseButton.disabled = true;
+  sparseResult.textContent = "Analisando imagens Sparse em streaming, sem extração…";
+  try {
+    renderSparse(await invoke("inspect_sparse_images", { path }));
+  } catch (error) {
+    showError(sparseResult, String(error));
+  } finally {
+    sparseButton.disabled = false;
+  }
+});
