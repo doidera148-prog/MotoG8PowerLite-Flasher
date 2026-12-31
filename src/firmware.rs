@@ -5,6 +5,7 @@
 
 use crate::flashfile::{parse_flashfile_xml, FlashfileManifest, FlashfileParseError};
 use crate::scatter::{parse_scatter, ScatterManifest, ScatterParseError};
+use crate::sparse::{inspect_sparse, SparseImageReport, SparseParseError};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fs::File;
@@ -96,6 +97,8 @@ pub enum FirmwareInspectionError {
     PayloadEntryTooLarge,
     PayloadTotalTooLarge,
     PayloadSizeMismatch,
+    SparseEntryReadFailed,
+    SparseParse(SparseParseError),
 }
 
 fn sha256_reader<R: Read>(
@@ -364,6 +367,50 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
         flashfile,
         scatter,
     })
+}
+
+/// Read-only Sparse inspection for the three large images in the investigated XT2055-2 package.
+/// Each entry is streamed directly from the ZIP; no extraction or expansion occurs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SparseEntryInspection {
+    pub name: String,
+    pub present: bool,
+    pub report: Option<SparseImageReport>,
+}
+
+/// Inspect the allowlisted system/userdata image names used by the XT2055-2 package.
+/// Parsing consumes each selected ZIP entry to EOF, allowing the ZIP reader to validate CRC.
+pub fn inspect_xt2055_sparse_entries(
+    path: &Path,
+) -> Result<Vec<SparseEntryInspection>, FirmwareInspectionError> {
+    let file = File::open(path).map_err(|error| FirmwareInspectionError::Io(error.to_string()))?;
+    let mut archive =
+        ZipArchive::new(file).map_err(|_| FirmwareInspectionError::InvalidZip)?;
+    let mut reports = Vec::with_capacity(3);
+
+    for name in ["userdata.img", "system.img", "system_other.img"] {
+        match archive.by_name(name) {
+            Ok(mut entry) => {
+                let report = inspect_sparse(&mut entry)
+                    .map_err(FirmwareInspectionError::SparseParse)?;
+                reports.push(SparseEntryInspection {
+                    name: name.to_owned(),
+                    present: true,
+                    report: Some(report),
+                });
+            }
+            Err(zip::result::ZipError::FileNotFound) => {
+                reports.push(SparseEntryInspection {
+                    name: name.to_owned(),
+                    present: false,
+                    report: None,
+                });
+            }
+            Err(_) => return Err(FirmwareInspectionError::SparseEntryReadFailed),
+        }
+    }
+
+    Ok(reports)
 }
 
 /// Verify every non-directory ZIP payload by streaming it to EOF.
