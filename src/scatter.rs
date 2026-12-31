@@ -192,23 +192,19 @@ fn set_once(target: &mut Option<String>, value: String) -> Result<(), ScatterPar
 }
 
 fn validate_file_name(value: &str) -> Result<(), ScatterParseError> {
+    // Treat this strictly as a ZIP entry name, never as a host filesystem path.
+    // Reject ambiguous separators/components and Windows drive/ADS syntax too.
     if value.is_empty()
-        || value.starts_with('/')
-        || value.starts_with('\\')
         || value.contains('\\')
-        || value
-            .split('/')
-            .any(|component| component == ".." || component == ".")
-        || value
-            .split('/')
-            .next()
-            .is_some_and(|component| component.contains(':'))
+        || value.bytes().any(|byte| byte.is_ascii_control())
+        || value.split('/').any(|component| {
+            component.is_empty() || component == "." || component == ".." || component.contains(':')
+        })
     {
         return Err(ScatterParseError::UnsafeFileName);
     }
     Ok(())
 }
-
 fn parse_header_value(
     line: &str,
     key: &str,
@@ -388,6 +384,12 @@ mod tests {
             "/boot.img",
             "C:/boot.img",
             "images\\boot.img",
+            "images//boot.img",
+            "images/./boot.img",
+            "images/../boot.img",
+            "images/",
+            "images:stream/boot.img",
+            "images/boot.img\n",
         ] {
             let input = format!(
                 "- partition_index: SYS0\n  partition_name: boot\n  file_name: {value}\n  is_download: true\n"
