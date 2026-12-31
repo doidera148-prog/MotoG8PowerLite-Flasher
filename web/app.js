@@ -3,6 +3,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 const refreshButton = document.querySelector("#refresh-devices");
 const inspectButton = document.querySelector("#inspect-firmware");
+const verifyPayloadButton = document.querySelector("#verify-payload");
+const payloadResult = document.querySelector("#payload-result");
 const selectFirmwareButton = document.querySelector("#select-firmware");
 const deviceState = document.querySelector("#device-state");
 const firmwarePath = document.querySelector("#firmware-path");
@@ -93,6 +95,8 @@ selectFirmwareButton.addEventListener("click", async () => {
       sparseResult.dataset.state = "idle";
       preflightResult.textContent = "A verificação de compatibilidade ainda não foi executada.";
       preflightResult.dataset.state = "idle";
+      payloadResult.textContent = "A verificação integral ainda não foi executada.";
+      payloadResult.dataset.state = "idle";
     }
   } catch (error) {
     showError(firmwareResult, `Não foi possível abrir o seletor de arquivos: ${String(error)}`);
@@ -113,6 +117,36 @@ inspectButton.addEventListener("click", async () => {
     showError(firmwareResult, String(error));
   } finally {
     inspectButton.disabled = false;
+  }
+});
+
+verifyPayloadButton.addEventListener("click", async () => {
+  if (!isTauri()) return showError(payloadResult, "A verificação está disponível no aplicativo desktop Tauri.");
+  const path = firmwarePath.value.trim();
+  if (!path) return showError(payloadResult, "Selecione ou informe primeiro o caminho do firmware ZIP.");
+  verifyPayloadButton.disabled = true;
+  payloadResult.textContent = "Lendo todos os payloads em fluxo e validando CRC-32. Em pacotes grandes, isso pode levar vários minutos…";
+  try {
+    const report = await invoke("verify_firmware_payload", { path });
+    const list = document.createElement("dl");
+    const rows = [
+      ["Entradas verificadas", report.verified_entries.toLocaleString("pt-BR")],
+      ["Bytes expandidos verificados", formatBytes(report.verified_uncompressed_bytes)],
+      ["Autenticidade", report.authenticity]
+    ];
+    for (const [label, value] of rows) {
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = label;
+      detail.textContent = value;
+      list.append(term, detail);
+    }
+    payloadResult.replaceChildren(list);
+    payloadResult.dataset.state = "success";
+  } catch (error) {
+    showError(payloadResult, String(error));
+  } finally {
+    verifyPayloadButton.disabled = false;
   }
 });
 

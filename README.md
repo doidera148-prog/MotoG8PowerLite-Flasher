@@ -43,7 +43,7 @@ The initial implementation is planned as a Rust core with a Tauri 2 desktop shel
 
 The frontend is a presentation layer. It must not construct or execute device commands.
 
-The current `firmware-inspect` CLI is a read-only bridge for validating local firmware archives while the Tauri interface is still being developed. It accepts one ZIP path and reports SHA-256, ZIP metadata, Scatter partition references, and exact image-name matches. It does not extract payloads or verify every ZIP entry CRC unless a separate explicit verification feature is added.
+The current `firmware-inspect` CLI is a read-only bridge for validating local firmware archives while the Tauri interface is still being developed. It accepts one ZIP path and reports SHA-256, ZIP metadata, Scatter partition references, and exact image-name matches. It does not extract payloads or verify every ZIP entry CRC. The desktop UI exposes an explicit full-payload verification pass for CRC-32 and expanded-size checks.
 
 ## Desktop application (Tauri 2)
 
@@ -53,6 +53,7 @@ A first graphical shell is available in `src-tauri/` with a small Vite frontend 
 - Select a local firmware ZIP through the native desktop file dialog, or enter its path manually.
 - Inspect a local ZIP and show its SHA-256, archive inventory, and Scatter summary.
 - Explicitly inspect the allowlisted `userdata.img`, `system.img`, and `system_other.img` Sparse streams without extracting them; archive sizes, entry counts, compression ratios, and entry names are bounded.
+- Optionally verify every non-directory ZIP payload in a separate streaming pass, checking CRC-32 and declared expanded sizes without extracting files. This can take several minutes for multi-gigabyte packages and does not authenticate Motorola firmware.
 
 The UI does not invoke a generic shell, accept device commands, extract firmware, upload files, or expose flashing controls. Firmware authenticity is always reported as unverified, and write operations remain disabled.
 

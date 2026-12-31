@@ -42,6 +42,11 @@
       <p class="hint">O arquivo permanece no computador. A inspeção não extrai arquivos, executa scripts ou envia o firmware à internet.</p>
       <div id="firmware-result" class="result empty-state" role="status">Nenhum pacote inspecionado.</div>
       <div class="sparse-heading">
+        <div><h3>Integridade dos payloads ZIP</h3><p class="hint">Verificação opcional de todas as entradas em streaming: valida CRC-32 e tamanho expandido, sem extrair arquivos. Pode consumir bastante I/O e levar vários minutos em pacotes grandes. Não autentica a origem do firmware.</p></div>
+        <button id="verify-payload" class="button secondary">Verificar integridade completa</button>
+      </div>
+      <div id="payload-result" class="result empty-state" role="status">A verificação integral ainda não foi executada.</div>
+      <div class="sparse-heading">
         <div><h3>Compatibilidade do dispositivo</h3><p class="hint">Prefere exatamente um dispositivo ADB autorizado para verificar o SKU XT2055-2. Se nenhum dispositivo ADB for detectado, usa um único dispositivo Fastboot apenas para checagens parciais; nesse caso, o resultado permanece incompleto.</p></div>
         <button id="inspect-preflight" class="button secondary">Verificar compatibilidade</button>
       </div>

@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::path::PathBuf;
-use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package};
+use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload};
 use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
 use xt2055_diagnostics::{
     discover_adb_devices, discover_devices as discover, discover_fastboot_devices, read_device_identity,
@@ -50,6 +50,13 @@ struct PreflightSummary {
     checks: Vec<PreflightCheckSummary>,
     authenticity: &'static str,
     write_operations_enabled: bool,
+}
+
+#[derive(Serialize)]
+struct PayloadVerificationSummary {
+    verified_entries: usize,
+    verified_uncompressed_bytes: u64,
+    authenticity: &'static str,
 }
 
 #[derive(Serialize)]
@@ -216,6 +223,27 @@ async fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
 }
 
 #[tauri::command]
+async fn verify_firmware_payload(path: String) -> Result<PayloadVerificationSummary, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let firmware_path = PathBuf::from(path);
+        if !firmware_path.is_file() {
+            return Err("O caminho informado não é um arquivo regular.".to_owned());
+        }
+
+        let report = verify_zip_payload(&firmware_path)
+            .map_err(|_| "A verificação integral falhou: o ZIP contém payload ilegível, CRC divergente ou tamanhos inconsistentes.".to_owned())?;
+
+        Ok(PayloadVerificationSummary {
+            verified_entries: report.verified_entries,
+            verified_uncompressed_bytes: report.verified_uncompressed_bytes,
+            authenticity: "Não verificada — CRC-32 não autentica o firmware",
+        })
+    })
+    .await
+    .map_err(|_| "Falha interna durante a verificação integral do ZIP.".to_owned())?
+}
+
+#[tauri::command]
 async fn inspect_sparse_images(path: String) -> Result<Vec<SparseEntrySummary>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let firmware_path = PathBuf::from(path);
@@ -320,7 +348,7 @@ async fn inspect_preflight(path: String) -> Result<PreflightSummary, String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![discover_devices, inspect_firmware, inspect_sparse_images, inspect_preflight])
+        .invoke_handler(tauri::generate_handler![discover_devices, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
 }
