@@ -1,17 +1,6 @@
 name: Desktop shell
 
 on:
-  push:
-    branches: [feature/tauri-graphical-shell]
-    paths:
-      - "src-tauri/**"
-      - "src/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "web/**"
-      - "package.json"
-      - "vite.config.js"
-      - ".github/workflows/desktop.yml"
   pull_request:
     branches: [main, feature/read-only-scatter-inventory]
     paths:
