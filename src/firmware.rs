@@ -277,8 +277,7 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
 mod tests {
     use super::{
         inspect_zip_package, sha256_reader, validate_entry_name, validate_entry_sizes,
-        FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO,
-        MAX_FLASHFILE_XML_BYTES,
+        FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
     };
     use std::fs::{self, File};
     use std::io::{Cursor, Write};
@@ -289,7 +288,9 @@ mod tests {
 
     static NEXT_ARCHIVE_ID: AtomicU64 = AtomicU64::new(0);
 
-    fn inspect_test_archive(entries: &[(&str, &[u8])]) -> Result<super::FirmwareInspection, FirmwareInspectionError> {
+    fn inspect_test_archive(
+        entries: &[(&str, &[u8])],
+    ) -> Result<super::FirmwareInspection, FirmwareInspectionError> {
         let id = NEXT_ARCHIVE_ID.fetch_add(1, Ordering::Relaxed);
         let path: PathBuf = std::env::temp_dir().join(format!(
             "xt2055-flasher-test-{}-{id}.zip",
@@ -336,15 +337,11 @@ mod tests {
         assert_eq!(MAX_FLASHFILE_XML_BYTES, 4 * 1024 * 1024);
     }
 
-
     #[test]
     fn reports_flashfile_references_present_and_missing_in_archive() {
         let xml = br#"<flashfile><step filename="images/boot.img"/><step filename="images/vendor.img"/></flashfile>"#;
-        let report = inspect_test_archive(&[
-            ("flashfile.xml", xml),
-            ("images/boot.img", b"boot"),
-        ])
-        .expect("inspect archive");
+        let report = inspect_test_archive(&[("flashfile.xml", xml), ("images/boot.img", b"boot")])
+            .expect("inspect archive");
 
         let manifest = report.flashfile.expect("manifest report");
         assert_eq!(manifest.present_files, ["images/boot.img"]);
