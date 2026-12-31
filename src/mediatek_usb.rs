@@ -33,56 +33,94 @@ pub struct MediaTekUsbDevice {
     pub descriptor_warnings: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MediaTekUsbDiscovery {
+    pub devices: Vec<MediaTekUsbDevice>,
+    pub warnings: Vec<String>,
+}
+
 /// Enumerate MediaTek VID devices using descriptors only. No device is opened.
-pub fn discover_mediatek_usb_devices() -> Result<Vec<MediaTekUsbDevice>, String> {
+pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
     let context =
         Context::new().map_err(|_| "Não foi possível inicializar a enumeração USB.".to_owned())?;
     let devices = context
         .devices()
         .map_err(|_| "Não foi possível enumerar dispositivos USB.".to_owned())?;
+
+    let candidates = devices.iter().map(|device| {
+        let descriptor = device
+            .device_descriptor()
+            .map(|descriptor| (descriptor.vendor_id(), descriptor.product_id()))
+            .map_err(|_| ());
+        (device, descriptor)
+    });
+    let (readable_devices, warnings) = collect_readable_device_descriptors(candidates);
     let mut observations = Vec::new();
 
-    for device in devices.iter() {
-        let descriptor = device.device_descriptor().map_err(|_| {
-            "Falha ao ler um descritor USB; a enumeração foi interrompida.".to_owned()
-        })?;
-
-        if descriptor.vendor_id() != MEDIATEK_VENDOR_ID {
+    for (device, vendor_id, product_id) in readable_devices {
+        if vendor_id != MEDIATEK_VENDOR_ID {
             continue;
         }
 
-        let configurations = (0..descriptor.num_configurations()).map(|configuration_index| {
-            let interfaces = device
-                .config_descriptor(configuration_index)
-                .map(|configuration| {
-                    configuration
-                        .interfaces()
-                        .flat_map(|interface| interface.descriptors())
-                        .map(|alternate| MediaTekUsbInterface {
-                            configuration: configuration_index,
-                            interface_number: alternate.interface_number(),
-                            alternate_setting: alternate.setting_number(),
-                            class_code: alternate.class_code(),
-                            subclass_code: alternate.sub_class_code(),
-                            protocol_code: alternate.protocol_code(),
-                        })
-                        .collect()
-                })
-                .map_err(|_| ());
-            (configuration_index, interfaces)
-        });
-        let (interfaces, descriptor_warnings) = collect_configuration_interfaces(configurations);
+        let configurations = (0..device
+            .device_descriptor()
+            .map_err(|_| "O descritor USB MediaTek deixou de estar disponível durante a leitura.".to_owned())?
+            .num_configurations())
+            .map(|configuration_index| {
+                let interfaces = device
+                    .config_descriptor(configuration_index)
+                    .map(|configuration| {
+                        configuration
+                            .interfaces()
+                            .flat_map(|interface| interface.descriptors())
+                            .map(|alternate| MediaTekUsbInterface {
+                                configuration: configuration_index,
+                                interface_number: alternate.interface_number(),
+                                alternate_setting: alternate.setting_number(),
+                                class_code: alternate.class_code(),
+                                subclass_code: alternate.sub_class_code(),
+                                protocol_code: alternate.protocol_code(),
+                            })
+                            .collect()
+                    })
+                    .map_err(|_| ());
+                (configuration_index, interfaces)
+            });
+        let (interfaces, descriptor_warnings) =
+            collect_configuration_interfaces(configurations);
 
         observations.push(MediaTekUsbDevice {
-            vendor_id: descriptor.vendor_id(),
-            product_id: descriptor.product_id(),
-            stage: classify_stage(descriptor.product_id()),
+            vendor_id,
+            product_id,
+            stage: classify_stage(product_id),
             interfaces,
             descriptor_warnings,
         });
     }
 
-    Ok(observations)
+    Ok(MediaTekUsbDiscovery {
+        devices: observations,
+        warnings,
+    })
+}
+
+/// Keep readable devices when an individual device descriptor cannot be read.
+fn collect_readable_device_descriptors<T>(
+    candidates: impl IntoIterator<Item = (T, Result<(u16, u16), ()>)>,
+) -> (Vec<(T, u16, u16)>, Vec<String>) {
+    let mut readable = Vec::new();
+    let mut warnings = Vec::new();
+
+    for (device, result) in candidates {
+        match result {
+            Ok((vendor_id, product_id)) => readable.push((device, vendor_id, product_id)),
+            Err(()) => warnings.push(
+                "Um dispositivo USB foi enumerado, mas seu descritor principal não pôde ser lido; ele foi ignorado.".to_owned(),
+            ),
+        }
+    }
+
+    (readable, warnings)
 }
 
 /// Preserve readable configurations when an individual USB configuration fails.
@@ -115,7 +153,8 @@ fn classify_stage(product_id: u16) -> MediaTekUsbStage {
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_stage, collect_configuration_interfaces, MediaTekUsbInterface, MediaTekUsbStage,
+        classify_stage, collect_configuration_interfaces, collect_readable_device_descriptors,
+        MediaTekUsbInterface, MediaTekUsbStage,
     };
 
     #[test]
@@ -124,6 +163,31 @@ mod tests {
         // Other MediaTek product IDs deliberately remain ambiguous until
         // there is authoritative, device-specific descriptor evidence.
         assert_eq!(classify_stage(0x2001), MediaTekUsbStage::Ambiguous);
+    }
+
+    #[test]
+    fn partial_device_descriptor_failure_preserves_readable_devices_and_warning() {
+        let (devices, warnings) = collect_readable_device_descriptors(vec![
+            ("device-a", Ok((0x0e8d, 0x2000))),
+            ("device-b", Err(())),
+            ("device-c", Ok((0x1234, 0x5678))),
+        ]);
+
+        assert_eq!(
+            devices,
+            vec![("device-a", 0x0e8d, 0x2000), ("device-c", 0x1234, 0x5678)]
+        );
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains("descritor principal"));
+    }
+
+    #[test]
+    fn all_device_descriptor_failures_return_warnings_without_devices() {
+        let (devices, warnings) =
+            collect_readable_device_descriptors(vec![("device-a", Err(())), ("device-b", Err(()))]);
+
+        assert!(devices.is_empty());
+        assert_eq!(warnings.len(), 2);
     }
 
     #[test]
