@@ -108,11 +108,13 @@ fn validate_entry_sizes(
         return Err(FirmwareInspectionError::EntryTooLarge);
     }
 
-    if uncompressed_size > 0
-        && (compressed_size == 0
-            || uncompressed_size / compressed_size.max(1) > MAX_COMPRESSION_RATIO)
-    {
-        return Err(FirmwareInspectionError::CompressionRatioTooHigh);
+    if uncompressed_size > 0 {
+        let Some(max_uncompressed_size) = compressed_size.checked_mul(MAX_COMPRESSION_RATIO) else {
+            return Ok(());
+        };
+        if compressed_size == 0 || uncompressed_size > max_uncompressed_size {
+            return Err(FirmwareInspectionError::CompressionRatioTooHigh);
+        }
     }
 
     Ok(())
