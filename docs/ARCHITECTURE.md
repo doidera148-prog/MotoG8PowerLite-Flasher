@@ -98,7 +98,7 @@ Reference: [Lenovo/Motorola Software Fix instructions](https://support.lenovo.co
 4. Add device identity parsing and fixture coverage.
 5. Add safe firmware package inspection.
 6. Add source-backed compatibility rules for verified variants.
-7. Keep the MediaTek USB observer passive and improve its error/observation model without guessing BROM identifiers or sending USB transfers.
+7. Keep the MediaTek USB observer passive; classify only source-backed VID/PID mappings, retain ambiguity for unmapped IDs, and never send USB transfers.
 8. Establish exact XT2055-2 service eligibility, DA provenance, authentication semantics, and an authorized integration boundary before considering any active BROM session.
 9. Reassess whether any write operation can be safely supported.
 
