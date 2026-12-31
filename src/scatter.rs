@@ -71,8 +71,11 @@ struct PartitionBuilder {
 
 impl PartitionBuilder {
     fn set_value(&mut self, key: &str, value: &str) -> Result<(), ScatterParseError> {
-        let value = clean_value(value)?;
         let key = key.trim().to_ascii_lowercase();
+        if key == "file_name" && value.bytes().any(|byte| byte.is_ascii_control()) {
+            return Err(ScatterParseError::UnsafeFileName);
+        }
+        let value = clean_value(value)?;
         match key.as_str() {
             "partition_name" => set_once(&mut self.name, value),
             "file_name" => {
