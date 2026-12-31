@@ -276,10 +276,39 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
 #[cfg(test)]
 mod tests {
     use super::{
-        sha256_reader, validate_entry_name, validate_entry_sizes, FirmwareInspectionError,
-        MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
+        inspect_zip_package, sha256_reader, validate_entry_name, validate_entry_sizes,
+        FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO,
+        MAX_FLASHFILE_XML_BYTES,
     };
-    use std::io::Cursor;
+    use std::fs::{self, File};
+    use std::io::{Cursor, Write};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use zip::write::FileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    static NEXT_ARCHIVE_ID: AtomicU64 = AtomicU64::new(0);
+
+    fn inspect_test_archive(entries: &[(&str, &[u8])]) -> Result<super::FirmwareInspection, FirmwareInspectionError> {
+        let id = NEXT_ARCHIVE_ID.fetch_add(1, Ordering::Relaxed);
+        let path: PathBuf = std::env::temp_dir().join(format!(
+            "xt2055-flasher-test-{}-{id}.zip",
+            std::process::id()
+        ));
+        let file = File::create(&path).expect("create test archive");
+        let mut writer = ZipWriter::new(file);
+        let options = FileOptions::default().compression_method(CompressionMethod::Stored);
+
+        for (name, bytes) in entries {
+            writer.start_file(*name, options).expect("start ZIP entry");
+            writer.write_all(bytes).expect("write ZIP entry");
+        }
+        writer.finish().expect("finish ZIP archive");
+
+        let result = inspect_zip_package(&path);
+        fs::remove_file(path).expect("remove test archive");
+        result
+    }
 
     #[test]
     fn hashes_bytes_with_sha256() {
@@ -305,6 +334,47 @@ mod tests {
     #[test]
     fn flashfile_xml_limit_matches_parser_limit() {
         assert_eq!(MAX_FLASHFILE_XML_BYTES, 4 * 1024 * 1024);
+    }
+
+
+    #[test]
+    fn reports_flashfile_references_present_and_missing_in_archive() {
+        let xml = br#"<flashfile><step filename="images/boot.img"/><step filename="images/vendor.img"/></flashfile>"#;
+        let report = inspect_test_archive(&[
+            ("flashfile.xml", xml),
+            ("images/boot.img", b"boot"),
+        ])
+        .expect("inspect archive");
+
+        let manifest = report.flashfile.expect("manifest report");
+        assert_eq!(manifest.present_files, ["images/boot.img"]);
+        assert_eq!(manifest.missing_files, ["images/vendor.img"]);
+    }
+
+    #[test]
+    fn rejects_multiple_flashfile_manifest_candidates() {
+        let result = inspect_test_archive(&[
+            ("one/flashfile.xml", b"<flashfile/>"),
+            ("two/FLASHFILE.XML", b"<flashfile/>"),
+        ]);
+        assert_eq!(
+            result,
+            Err(FirmwareInspectionError::AmbiguousFlashfileManifest)
+        );
+    }
+
+    #[test]
+    fn archive_without_flashfile_manifest_remains_inspectable() {
+        let report = inspect_test_archive(&[("readme.txt", b"firmware package")])
+            .expect("inspect archive without manifest");
+        assert!(report.flashfile.is_none());
+    }
+
+    #[test]
+    fn rejects_flashfile_manifest_over_decompression_limit() {
+        let xml = vec![b' '; MAX_FLASHFILE_XML_BYTES as usize + 1];
+        let result = inspect_test_archive(&[("flashfile.xml", &xml)]);
+        assert_eq!(result, Err(FirmwareInspectionError::FlashfileTooLarge));
     }
 
     #[test]
