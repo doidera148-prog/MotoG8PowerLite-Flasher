@@ -16,6 +16,8 @@ Responsible for enumerating attached devices and collecting read-only identity d
 
 Owns ADB/Fastboot executable discovery and process execution. It exposes narrow typed methods, not a generic “run command” API. It enforces timeouts, output limits, cancellation, and platform-specific executable paths.
 
+Future service transports must be separate, explicitly authorized implementations. A MediaTek BROM/Preloader transport must not be inferred from the SoC name or USB enumeration alone, and must not attempt to bypass Secure Boot, SLA, DA authentication, or other device protections.
+
 ### Firmware
 
 Inspects supported archive/container formats without executing embedded scripts. Produces a manifest of files, sizes, and hashes. Parsing must be bounded to defend against malformed or oversized packages.
@@ -27,6 +29,8 @@ Evaluates explicit rules against device identity and firmware metadata. Unknown 
 ### Operation
 
 Models each workflow as a state machine. The first workflows are read-only: discover, identify, inspect package, and report. State transitions must be explicit and testable.
+
+A future recovery workflow should separate firmware discovery/download, package verification, device preflight, transport selection, execution, and post-flash verification. No transport may be selected solely because it can communicate with the chipset.
 
 ### Safety
 
@@ -68,6 +72,12 @@ Do not convert unknown errors into success or “compatible”.
 
 Windows and Linux are intended targets. ADB/Fastboot availability and device access differ by platform; Linux may require udev rules and Windows may require an appropriate USB driver. These prerequisites must be documented and verified rather than silently modified by the application.
 
+The official Motorola/Lenovo Software Fix documentation identifies Windows 10 or later as its PC platform. For phones, its documented rescue workflow connects through Fastboot; it also describes a powered-off rescue path with manual firmware selection. That documentation does not identify the low-level protocol for the powered-off path, nor does it prove XT2055-2 support. We must not label that path BROM, Preloader, SP Flash Tool, or any other transport without device-specific evidence.
+
+The project should reproduce the official workflow's safety properties and observable stages where possible, but must not impersonate Motorola services, extract credentials, bypass authentication, or reuse proprietary components without authorization.
+
+Reference: [Lenovo/Motorola Software Fix instructions](https://support.lenovo.com/br/pt/solutions/ht102605).
+
 ## Implementation sequence
 
 1. Establish repository metadata and CI.
@@ -76,7 +86,8 @@ Windows and Linux are intended targets. ADB/Fastboot availability and device acc
 4. Add device identity parsing and fixture coverage.
 5. Add safe firmware package inspection.
 6. Add source-backed compatibility rules for verified variants.
-7. Reassess whether any write operation can be safely supported.
+7. Investigate whether an officially authorized recovery workflow exists for XT2055-2, including exact package provenance and transport requirements.
+8. Reassess whether any write operation can be safely supported.
 
 ## Implemented read-only identity collection
 
@@ -87,3 +98,7 @@ The selected-device type keeps its serial private, so the identity API no longer
 Identity collection queries a fixed allowlist of Android properties through individual argument-vector invocations of `adb -s <serial> shell getprop <property>`. The caller cannot supply a property name or arbitrary command. The allowlist covers product/model/manufacturer/board identifiers, reported hardware SKU, build fingerprint and Android version/security patch, bootloader version, and OS-reported boot lock properties.
 
 Each observation preserves its property name and trimmed value. Empty values remain empty and are not converted into compatibility decisions. Collection stops and returns a typed tool error if an invocation fails or times out. The operation is diagnostic-only and does not reboot or modify the handset. Device serials should not be included in public logs or documentation.
+
+## Test coverage
+
+The Rust tests include bounded-output reader behavior, rejection when output exceeds the configured limit, and assertions that identity collection builds only the fixed ADB argument sequence. These are isolated unit tests and do not invoke a physical handset. The CI workflow runs formatting, all-target/all-feature tests, and Clippy with warnings denied on Linux and Windows. A green CI run validates those software checks only; it does not prove device compatibility or authorize firmware writes.
