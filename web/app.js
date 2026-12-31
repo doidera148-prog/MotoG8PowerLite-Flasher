@@ -128,6 +128,19 @@ function renderFirmware(report) {
     list.append(term, detail);
   }
   const content = [list];
+  if (Array.isArray(report.case_insensitive_collisions) && report.case_insensitive_collisions.length > 0) {
+    const heading = document.createElement("h3");
+    heading.textContent = "Colisões de nomes entre plataformas";
+    const note = document.createElement("p");
+    note.textContent = "Aviso: estes caminhos diferem apenas por maiúsculas/minúsculas em ASCII. A resolução continua exigindo correspondência exata; nenhuma equivalência é presumida. Colisões Unicode não são normalizadas.";
+    const collisionList = document.createElement("ul");
+    for (const names of report.case_insensitive_collisions) {
+      const item = document.createElement("li");
+      item.textContent = names.join(" · ");
+      collisionList.append(item);
+    }
+    content.push(heading, note, collisionList);
+  }
   if (Array.isArray(report.scatter_file_references) && report.scatter_file_references.length > 0) {
     const heading = document.createElement("h3");
     heading.textContent = "Vínculo entre partições e imagens";
