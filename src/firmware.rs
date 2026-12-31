@@ -509,7 +509,7 @@ pub fn verify_zip_payload(
 #[cfg(test)]
 mod tests {
     use super::{
-        inspect_sparse_xt2055_entries, inspect_zip_package, sha256_reader, validate_entry_name,
+        inspect_xt2055_sparse_entries, inspect_zip_package, sha256_reader, validate_entry_name,
         validate_entry_sizes, verify_zip_payload, FirmwareInspectionError, MAX_ARCHIVE_BYTES,
         MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
     };
@@ -580,7 +580,7 @@ mod tests {
         }
         writer.finish().expect("finish archive");
 
-        let result = inspect_sparse_xt2055_entries(&path);
+        let result = inspect_xt2055_sparse_entries(&path);
         fs::remove_file(path).expect("remove test archive");
         let reports = result.expect("inspect sparse entries");
         assert_eq!(reports.len(), 3);
