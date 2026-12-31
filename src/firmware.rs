@@ -509,9 +509,9 @@ pub fn verify_zip_payload(
 #[cfg(test)]
 mod tests {
     use super::{
-        inspect_zip_package, sha256_reader, validate_entry_name, validate_entry_sizes,
-        verify_zip_payload, FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO,
-        MAX_FLASHFILE_XML_BYTES,
+        inspect_sparse_xt2055_entries, inspect_zip_package, sha256_reader, validate_entry_name,
+        validate_entry_sizes, verify_zip_payload, FirmwareInspectionError, MAX_ARCHIVE_BYTES,
+        MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
     };
     use std::fs::{self, File};
     use std::io::{Cursor, Write};
@@ -543,6 +543,53 @@ mod tests {
         let result = inspect_zip_package(&path);
         fs::remove_file(path).expect("remove test archive");
         result
+    }
+
+    fn one_block_sparse_image() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&0xed26_ff3au32.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&28_u16.to_le_bytes());
+        bytes.extend_from_slice(&12_u16.to_le_bytes());
+        bytes.extend_from_slice(&4096_u32.to_le_bytes());
+        bytes.extend_from_slice(&1_u32.to_le_bytes());
+        bytes.extend_from_slice(&1_u32.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&0xcac3_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&1_u32.to_le_bytes());
+        bytes.extend_from_slice(&12_u32.to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn inspects_only_allowlisted_sparse_images_without_extracting() {
+        let id = NEXT_ARCHIVE_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "xt2055-flasher-sparse-test-{}-{id}.zip",
+            std::process::id()
+        ));
+        let file = File::create(&path).expect("create test archive");
+        let mut writer = ZipWriter::new(file);
+        let options = FileOptions::default().compression_method(CompressionMethod::Stored);
+        let sparse = one_block_sparse_image();
+        for name in ["userdata.img", "system.img", "system_other.img"] {
+            writer.start_file(name, options).expect("start sparse entry");
+            writer.write_all(&sparse).expect("write sparse entry");
+        }
+        writer.finish().expect("finish archive");
+
+        let result = inspect_sparse_xt2055_entries(&path);
+        fs::remove_file(path).expect("remove test archive");
+        let reports = result.expect("inspect sparse entries");
+        assert_eq!(reports.len(), 3);
+        assert!(reports.iter().all(|entry| entry.present));
+        assert!(reports.iter().all(|entry| {
+            entry.report.as_ref().is_some_and(|report| {
+                report.logical_size == 4096 && report.dont_care_blocks == 1
+            })
+        }));
     }
 
     #[test]
