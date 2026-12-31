@@ -6,7 +6,8 @@ Desktop utility for inspecting and preparing supported Motorola Moto G8 Power Li
 
 ## Goals
 
-- Detect connected devices through ADB and Fastboot.
+- Detect connected devices through ADB and Fastboot for read-only diagnostics.
+- Prepare a separate, fail-closed MediaTek BootROM/Preloader transport investigation for the XT2055-2; no DA/authentication handshake or write operation is currently implemented.
 - Collect device identity and bootloader state using read-only operations.
 - Inspect firmware package structure and metadata without executing package contents.
 - Generate a compact local report of Scatter partitions and referenced images without uploading the firmware ZIP.
@@ -59,7 +60,7 @@ The UI does not invoke a generic shell, accept device commands, extract firmware
 
 ### Device/firmware preflight (read-only)
 
-The graphical shell also provides a **Compatibilidade do dispositivo** preflight. It prefers exactly one connected ADB device in the authorized `device` state and reads only the six fixed identity properties required by the comparison. If no ADB device is present, it falls back to exactly one Fastboot device and reads only `product` and `unlocked`; this path can perform partial checks but always reports the result as incomplete because Fastboot does not establish the XT2055-2 hardware SKU. Multiple devices on the selected transport, unauthorized ADB, or identity-read failures stop the workflow rather than selecting a device arbitrarily. Device serials are not displayed.
+The graphical shell also provides a **Compatibilidade do dispositivo** preflight. It prefers exactly one connected ADB device in the authorized `device` state and reads only the six fixed identity properties required by the comparison. If no ADB device is present, it falls back to exactly one Fastboot device and reads only `product` and `unlocked`; this path can perform partial checks but always reports the result as incomplete because Fastboot does not establish the XT2055-2 hardware SKU. For this device, Fastboot is diagnostic-only and is not the firmware recovery writer; the intended low-level investigation is a separate MediaTek BootROM/Preloader path. Multiple devices on the selected transport, unauthorized ADB, or identity-read failures stop the workflow rather than selecting a device arbitrarily. Device serials are not displayed.
 
 The result distinguishes metadata matches, mismatches, unknown values, warnings, and informational observations. A result of “Metadados consistentes” from ADB is only a comparison of OS-reported identity and untrusted package metadata; a Fastboot-only result remains incomplete. Neither result proves Motorola authenticity, service authorization, regional/channel eligibility, partition-write safety, or support for a particular recovery transport. The UI explicitly reports authenticity as unverified and keeps all write operations disabled. No Motorola authentication request is performed.
 
@@ -79,7 +80,7 @@ Install the Tauri CLI with `cargo install tauri-cli --version "^2"` if `cargo ta
 
 Motorola/Lenovo's official Software Fix documentation describes a Windows application for device diagnosis and software reinstallation. Its documented phone-rescue path uses Fastboot; it also mentions a powered-off rescue path with manual firmware selection. The documentation does not disclose the low-level transport used by that powered-off path and does not establish that XT2055-2 is supported by it.
 
-This project uses the official workflow as a behavioral and safety reference, not as permission to reverse-engineer private services, bypass authentication, or assume that a MediaTek BROM/Preloader path is supported. Device-specific support and any authorized transport must be established independently before write capability is considered.
+This project uses the official workflow as a behavioral and safety reference, not as permission to reverse-engineer private services or bypass authentication. The maintainer-confirmed XT2055-2 constraint is that firmware recovery is not performed through ordinary Fastboot; Fastboot remains read-only diagnostics. A separate MediaTek BootROM/Preloader path is the technical direction for investigation, but the exact Motorola-authorized transport, DA, and authentication contract are not publicly established. No BROM/DA/authentication handshake or write operation is implemented.
 
 Reference: [Lenovo/Motorola Software Fix instructions](https://support.lenovo.com/br/pt/solutions/ht102605).
 
