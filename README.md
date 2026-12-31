@@ -56,6 +56,12 @@ A first graphical shell is available in `src-tauri/` with a small Vite frontend 
 
 The UI does not invoke a generic shell, accept device commands, extract firmware, upload files, or expose flashing controls. Firmware authenticity is always reported as unverified, and write operations remain disabled.
 
+### Device/firmware preflight (read-only)
+
+The graphical shell also provides a **Compatibilidade do dispositivo** preflight. It requires exactly one connected ADB device in the authorized `device` state, reads only the fixed identity-property allowlist, inspects the selected ZIP, and compares the observed identity with firmware metadata. It rejects zero or multiple ADB devices and does not display the device serial.
+
+The result distinguishes metadata matches, mismatches, unknown values, warnings, and informational observations. A result of “Metadados consistentes” is not proof of Motorola authenticity, service authorization, regional/channel eligibility, partition-write safety, or support for a particular recovery transport. The UI explicitly reports authenticity as unverified and keeps all write operations disabled. No Motorola authentication request is performed.
+
 ### Linux development
 
 Install the Tauri 2 Linux prerequisites (WebKitGTK, GTK, and the build tools) according to the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux). Install Node.js/npm and Rust, then run:
