@@ -40,6 +40,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("Payload CRC verification: not performed");
 
+    match report
+        .entries
+        .iter()
+        .find(|entry| !entry.is_directory && entry.name == "signature_frp")
+    {
+        Some(entry) if entry.uncompressed_size == 256 => {
+            println!("Motorola Fastboot signature artifact: present (256 bytes)");
+        }
+        Some(entry) => {
+            println!(
+                "Motorola Fastboot signature artifact: present, unexpected size ({} bytes; expected 256)",
+                entry.uncompressed_size
+            );
+        }
+        None => println!("Motorola Fastboot signature artifact: not found"),
+    }
+
     if let Some(scatter) = report.scatter {
         let manifest = scatter.manifest;
         println!();
@@ -99,7 +116,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!();
     println!("No archive entries were extracted or executed.");
     println!("No device was contacted or modified.");
-    println!("This report does not verify Motorola authenticity or flash compatibility.");
+    println!("The signature artifact is only inventoried; it is never sent to a device.");
+    println!("This report does not verify Motorola authenticity, authorization, or flash compatibility.");
 
     Ok(())
 }
