@@ -124,3 +124,8 @@ The report is small and includes the archive SHA-256, Scatter platform/project/s
 ## Disclaimer
 
 This is an independent community project and is not affiliated with or endorsed by Motorola or Lenovo. Use at your own risk. Do not use this tool to flash a package unless its compatibility with the exact device variant has been independently established.
+
+
+### Passive MediaTek USB observation history
+
+The GUI can retain up to 10 manually requested MediaTek USB observation summaries in memory for the current session. This is not automatic hotplug detection: no background polling, device opening, USB transfers, serial-number reads, or persistent history are used. Descriptor failures with no confirmed device are reported as inconclusive rather than as confirmed device absence.
