@@ -6,10 +6,12 @@
 use rusb::{Context, UsbContext};
 
 const MEDIATEK_VENDOR_ID: u16 = 0x0e8d;
+const MT65XX_BROM_PRODUCT_ID: u16 = 0x0003;
 const MT65XX_PRELOADER_PRODUCT_ID: u16 = 0x2000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaTekUsbStage {
+    BootRomObserved,
     PreloaderObserved,
     Ambiguous,
 }
@@ -160,7 +162,9 @@ fn collect_configuration_interfaces(
 }
 
 fn classify_stage(product_id: u16) -> MediaTekUsbStage {
-    if product_id == MT65XX_PRELOADER_PRODUCT_ID {
+    if product_id == MT65XX_BROM_PRODUCT_ID {
+        MediaTekUsbStage::BootRomObserved
+    } else if product_id == MT65XX_PRELOADER_PRODUCT_ID {
         MediaTekUsbStage::PreloaderObserved
     } else {
         MediaTekUsbStage::Ambiguous
@@ -176,9 +180,9 @@ mod tests {
 
     #[test]
     fn only_the_documented_preloader_pid_is_classified_as_preloader() {
+        assert_eq!(classify_stage(0x0003), MediaTekUsbStage::BootRomObserved);
         assert_eq!(classify_stage(0x2000), MediaTekUsbStage::PreloaderObserved);
-        // Other MediaTek product IDs deliberately remain ambiguous until
-        // there is authoritative, device-specific descriptor evidence.
+        // Unmapped MediaTek product IDs deliberately remain ambiguous.
         assert_eq!(classify_stage(0x2001), MediaTekUsbStage::Ambiguous);
     }
 
