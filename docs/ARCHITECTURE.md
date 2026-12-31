@@ -166,3 +166,5 @@ The ZIP inspector now searches the archive inventory for a unique, non-directory
 The resulting `FlashfileArchiveReport` compares each unique XML file reference against exact, case-sensitive non-directory ZIP entry names and separates present from missing references. References are not normalized into filesystem paths, resolved outside the archive, or executed. A present reference is only an inventory match: it does not establish that the file is a valid image, that its contents match a signature or hash, or that the operation is appropriate for XT2055-2.
 
 The manifest remains untrusted metadata. The integration does not extract package contents, interpret command syntax, validate Motorola package authenticity, infer device compatibility, select a transport, or authorize any write operation.
+
+The ZIP integration has regression tests covering present and missing file references, multiple manifest candidates, archives without a manifest, and the decompressed manifest size limit. These tests exercise ZIP creation and inspection in memory-backed temporary files; they do not execute any package operation.
