@@ -179,3 +179,10 @@ This pass is intentionally not part of `inspect_zip_package`: a multi-gigabyte f
 Encrypted entries and unsupported ZIP features are rejected by the ZIP reader and reported as unsupported; the application must not request passwords, bypass encryption, or treat a skipped entry as verified. A successful result means only that all supported payload streams reached EOF with matching CRC-32 and declared expanded sizes. CRC-32 is an accidental-corruption check, not a cryptographic authenticity check; the SHA-256 archive digest still does not prove Motorola provenance, signature validity, device compatibility, or authorization to flash.
 
 Tests cover successful streaming verification of multiple entries and rejection when a central-directory CRC is corrupted. The operation remains read-only and does not communicate with or modify a connected device.
+
+
+## Firmware authenticity boundary
+
+The project does not currently possess an independently trusted Motorola firmware-signing key or a documented signature format for the factory ZIP/`flashfile.xml` package used by this target. Android OTA package signatures and AVB VBMeta signatures are distinct mechanisms and must not be assumed to apply to every Motorola factory-service package. See [Firmware trust and authenticity](FIRMWARE_TRUST.md) for the evidence requirements and fail-closed policy.
+
+A successful SHA-256/ZIP CRC verification is not firmware provenance. Until the relevant signature format, trusted key, and model/channel binding are established, authenticity remains **unknown / not verified**. No write-capable device operation is enabled.
