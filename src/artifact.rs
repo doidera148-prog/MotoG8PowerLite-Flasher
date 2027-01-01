@@ -35,6 +35,10 @@ pub struct ArtifactReport {
     pub platform_markers: Vec<&'static str>,
     pub marker_offsets: Vec<ArtifactMarkerOffset>,
     pub compatibility: &'static str,
+    pub hwcode_verified: bool,
+    pub device_compatibility_verified: bool,
+    pub service_authorization_verified: bool,
+    pub artifact_executed: bool,
 }
 
 pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
@@ -190,6 +194,10 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         platform_markers: found,
         marker_offsets,
         compatibility: "Marcadores textuais são indícios, não validação estrutural. Não comprovam DA, HWCODE, autenticação ou compatibilidade XT2055-2.",
+        hwcode_verified: false,
+        device_compatibility_verified: false,
+        service_authorization_verified: false,
+        artifact_executed: false,
     })
 }
 
