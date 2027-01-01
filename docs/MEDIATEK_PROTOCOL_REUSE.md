@@ -44,3 +44,10 @@ Not included: MEID/SOC-ID reads, certificate/authentication exchange, SLA/DAA/SB
 ## Device compatibility status
 
 The upstream Motorola experiments repository declares other Motorola/MediaTek device families and does not establish XT2055-2 compatibility. MTKClient is a broad MediaTek implementation but does not, by itself, prove that this specific XT2055-2 firmware/Preloader/DA combination is supported. Physical validation on the target handset remains required.
+
+
+## USB timeline transition handling
+
+The timed observer retains a monotonic `brom_seen` flag for the full capture window. A later Preloader PID observation is therefore detected even if one or more intermediate enumerations contain no MediaTek device. This avoids requiring BROM disconnect and Preloader arrival to occur in adjacent samples. The event is still only a VID/PID sequence; it is not a BROM handshake, Preloader handshake, or device identity assertion. Unit tests cover the empty-sample gap, Preloader-before-BROM, simultaneous presence, and missing-Preloader cases.
+
+The UI/API stage key `preloader_pid_matched` intentionally describes only the exact USB PID match. It must not be rendered as a completed Preloader protocol handshake. A successful serial handshake + GET_HW_CODE/GET_HW_SW_VER remains a separate explicit action.
