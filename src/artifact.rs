@@ -76,7 +76,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
                 if let Some(position) = bytes.windows(marker.len()).position(|window| window == *marker) {
                     found.push(*label);
                     marker_offsets.push(ArtifactMarkerOffset {
-                        marker: label,
+                        marker: *label,
                         offset: base_offset + position as u64,
                     });
                 }
