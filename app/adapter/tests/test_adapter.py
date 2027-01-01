@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-MODULE_PATH = Path(__file__).with_name("mtkclient_adapter.py")
+MODULE_PATH = Path(__file__).parents[1] / "mtkclient_adapter.py"
 SPEC = importlib.util.spec_from_file_location("mtkclient_adapter", MODULE_PATH)
 adapter = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
