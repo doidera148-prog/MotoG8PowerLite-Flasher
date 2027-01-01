@@ -79,7 +79,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
                 {
                     found.push(*label);
                     marker_offsets.push(ArtifactMarkerOffset {
-                        marker: *label,
+                        marker: label,
                         offset: base_offset + position as u64,
                     });
                 }
