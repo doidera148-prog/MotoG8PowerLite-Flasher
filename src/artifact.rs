@@ -47,6 +47,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     let mut carry = Vec::new();
     let max_marker_len = MARKERS.iter().map(|(marker, _)| marker.len()).max().unwrap_or(1);
     let mut buffer = [0_u8; 64 * 1024];
+    let mut file_size = header_len as u64;
 
     let mut scan = |bytes: &[u8]| {
         for (marker, label) in MARKERS {
@@ -56,12 +57,24 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         }
     };
     scan(header);
+    let carry_len = max_marker_len.saturating_sub(1).min(header.len());
+    carry.extend_from_slice(&header[header.len() - carry_len..]);
 
     loop {
         let count = file.read(&mut buffer)?;
         if count == 0 {
             break;
         }
+        let next_file_size = file_size
+            .checked_add(count as u64)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "artifact size overflow"))?;
+        if next_file_size > MAX_ARTIFACT_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "artifact exceeds inspection size limit",
+            ));
+        }
+        file_size = next_file_size;
         let chunk = &buffer[..count];
         hasher.update(chunk);
         let mut searchable = Vec::with_capacity(carry.len() + chunk.len());
@@ -107,7 +120,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     };
 
     Ok(ArtifactReport {
-        file_size: metadata.len(),
+        file_size,
         sha256,
         header_hex,
         detected_format,
@@ -146,6 +159,17 @@ mod tests {
     #[test]
     fn detects_da_marker_across_read_chunk_boundary() {
         let mut contents = vec![b'A'; 64 + 65_530];
+        contents.extend_from_slice(b"MTK_AllInOne_DA");
+        let path = temp_file(&contents);
+        let report = inspect_artifact(&path).expect("inspect fixture");
+        fs::remove_file(path).expect("remove fixture");
+        assert_eq!(report.classification, "possible_download_agent_marker");
+        assert!(report.platform_markers.contains(&"MTK_AllInOne_DA"));
+    }
+
+    #[test]
+    fn detects_da_marker_split_between_header_and_first_chunk() {
+        let mut contents = vec![b'A'; 60];
         contents.extend_from_slice(b"MTK_AllInOne_DA");
         let path = temp_file(&contents);
         let report = inspect_artifact(&path).expect("inspect fixture");
