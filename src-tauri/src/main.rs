@@ -10,7 +10,8 @@ use xt2055_diagnostics::firmware::{
 use xt2055_diagnostics::sparse::SparseParseError;
 use xt2055_diagnostics::mediatek_preloader::identify_preloader_devices;
 use xt2055_diagnostics::mediatek_usb::{
-    discover_mediatek_usb_devices, observe_mediatek_usb_window as observe_usb_window, MediaTekUsbObservationState,
+    discover_mediatek_usb_devices, interface_has_bulk_in_out_pair,
+    observe_mediatek_usb_window as observe_usb_window, MediaTekUsbObservationState,
     MediaTekUsbEndpoint, MediaTekUsbSessionState, MediaTekUsbStage,
 };
 use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
@@ -87,6 +88,8 @@ struct DeviceSummary {
 struct MediaTekUsbEndpointSummary {
     address: u8,
     attributes: u8,
+    transfer_type: &'static str,
+    direction: &'static str,
     max_packet_size: u16,
     interval: u8,
 }
@@ -99,6 +102,7 @@ struct MediaTekUsbInterfaceSummary {
     class_code: u8,
     subclass_code: u8,
     protocol_code: u8,
+    has_bulk_in_out_pair: bool,
     endpoints: Vec<MediaTekUsbEndpointSummary>,
 }
 
@@ -366,12 +370,24 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
                             class_code: interface.class_code,
                             subclass_code: interface.subclass_code,
                             protocol_code: interface.protocol_code,
+                            has_bulk_in_out_pair: interface_has_bulk_in_out_pair(&interface),
                             endpoints: interface
                                 .endpoints
                                 .into_iter()
                                 .map(|endpoint: MediaTekUsbEndpoint| MediaTekUsbEndpointSummary {
                                     address: endpoint.address,
                                     attributes: endpoint.attributes,
+                                    transfer_type: match endpoint.attributes & 0x03 {
+                                        0 => "control",
+                                        1 => "isochronous",
+                                        2 => "bulk",
+                                        _ => "interrupt",
+                                    },
+                                    direction: if endpoint.address & 0x80 != 0 {
+                                        "IN"
+                                    } else {
+                                        "OUT"
+                                    },
                                     max_packet_size: endpoint.max_packet_size,
                                     interval: endpoint.interval,
                                 })
