@@ -54,7 +54,14 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     }
 
     let mut header = [0_u8; 64];
-    let header_len = file.read(&mut header)?;
+    let mut header_len = 0;
+    while header_len < header.len() {
+        let count = file.read(&mut header[header_len..])?;
+        if count == 0 {
+            break;
+        }
+        header_len += count;
+    }
     let header = &header[..header_len];
     let mut hasher = Sha256::new();
     hasher.update(header);
