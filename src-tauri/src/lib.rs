@@ -1,6 +1,6 @@
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::{fs, io::Read, path::Path, process::Command};
+use std::{fs, io::Read, path::{Path, PathBuf}, process::Command};
 use tauri::Manager;
 
 #[derive(Serialize)]
@@ -29,6 +29,24 @@ struct FirmwareInfo {
     warning: String,
 }
 
+fn first_existing(paths: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    paths.into_iter().find(|path| path.is_file())
+}
+
+fn bundled_adapter(resource_dir: &Path) -> Option<PathBuf> {
+    first_existing([
+        resource_dir.join("app/adapter/mtkclient_adapter.py"),
+        resource_dir.join("mtkclient_adapter.py"),
+    ])
+}
+
+fn bundled_python(resource_dir: &Path) -> Option<PathBuf> {
+    first_existing([
+        resource_dir.join("runtime/bin/python"),
+        resource_dir.join("runtime/bin/python3"),
+    ])
+}
+
 #[tauri::command]
 fn list_usb_devices() -> Result<Vec<UsbDevice>, String> {
     let root = Path::new("/sys/bus/usb/devices");
@@ -54,26 +72,51 @@ fn list_usb_devices() -> Result<Vec<UsbDevice>, String> {
 #[tauri::command]
 fn run_doctor(app: tauri::AppHandle) -> Doctor {
     let resource_dir = app.path().resource_dir().ok();
-    let bundled_python = resource_dir.as_ref().map(|dir| dir.join("runtime/bin/python"));
-    let adapter = resource_dir.as_ref().map(|dir| dir.join("mtkclient_adapter.py"));
-    let bundled = bundled_python
-        .filter(|python| python.is_file())
-        .zip(adapter.filter(|path| path.is_file()));
+    let bundled = resource_dir.as_deref().and_then(|dir| {
+        bundled_adapter(dir).map(|adapter| {
+            let python = bundled_python(dir).unwrap_or_else(|| PathBuf::from("python3"));
+            (python, adapter)
+        })
+    });
 
     let result = if let Some((python, adapter)) = bundled {
         Command::new(python).arg(adapter).arg("doctor").output()
     } else {
-        let adapter = Path::new("app/adapter/mtkclient_adapter.py");
-        Command::new("python3").arg(adapter).arg("doctor").output()
+        // Resolve the source-tree adapter independently of the process working
+        // directory; the latter is not stable for installed desktop apps.
+        let source_adapter = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../app/adapter/mtkclient_adapter.py");
+        if source_adapter.is_file() {
+            Command::new("python3").arg(source_adapter).arg("doctor").output()
+        } else {
+            return Doctor {
+                python_available: false,
+                adapter_exit_code: None,
+                adapter_json: None,
+                output: format!(
+                    "Adaptador MTKClient não encontrado. Diretório de recursos: {}",
+                    resource_dir.map_or_else(|| "indisponível".to_string(), |p| p.display().to_string())
+                ),
+            };
+        }
     };
 
     match result {
-        Ok(out) => Doctor {
-            python_available: true,
-            adapter_exit_code: out.status.code(),
-            adapter_json: serde_json::from_slice(&out.stdout).ok(),
-            output: String::from_utf8_lossy(&out.stderr).to_string(),
-        },
+        Ok(out) => {
+            let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+            let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+            let output = if stderr.is_empty() { stdout } else if stdout.is_empty() {
+                stderr
+            } else {
+                format!("{stdout}\n{stderr}")
+            };
+            Doctor {
+                python_available: true,
+                adapter_exit_code: out.status.code(),
+                adapter_json: serde_json::from_slice(&out.stdout).ok(),
+                output,
+            }
+        }
         Err(e) => Doctor { python_available: false, adapter_exit_code: None, adapter_json: None, output: e.to_string() },
     }
 }
@@ -93,8 +136,8 @@ fn inspect_firmware(path: String) -> Result<FirmwareInfo, String> {
     }
     let hash = hex::encode(hasher.finalize());
     let extension = p.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
-    let warning = if ["zip", "bin", "img", "xml", "txt"].contains(&extension.as_str()) {
-        "Arquivo identificado pelo tipo. Ainda é necessário validar pacote, modelo, partições e origem antes de qualquer gravação.".to_string()
+    let warning = if ["zip", "bin", "img", "xml", "txt", "scatter"].contains(&extension.as_str()) {
+        "Arquivo identificado pela extensão. Ainda é necessário validar pacote, modelo, partições e origem antes de qualquer gravação.".to_string()
     } else {
         "Formato não reconhecido como pacote de firmware comum. Nenhuma gravação foi iniciada.".to_string()
     };
@@ -119,4 +162,30 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![list_usb_devices, run_doctor, inspect_firmware, app_info])
         .run(tauri::generate_context!())
         .expect("erro ao executar Moto G8 Power Lite Flasher");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{bundled_adapter, bundled_python};
+    use std::{fs, path::Path};
+
+    #[test]
+    fn finds_adapter_in_tauri_resource_subdirectory() {
+        let root = std::env::temp_dir().join(format!("moto-flasher-test-{}", std::process::id()));
+        let adapter = root.join("app/adapter/mtkclient_adapter.py");
+        fs::create_dir_all(adapter.parent().unwrap()).unwrap();
+        fs::write(&adapter, "# test").unwrap();
+        assert_eq!(bundled_adapter(Path::new(&root)), Some(adapter));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn finds_bundled_python_runtime() {
+        let root = std::env::temp_dir().join(format!("moto-flasher-python-test-{}", std::process::id()));
+        let python = root.join("runtime/bin/python");
+        fs::create_dir_all(python.parent().unwrap()).unwrap();
+        fs::write(&python, "#!/bin/sh").unwrap();
+        assert_eq!(bundled_python(Path::new(&root)), Some(python));
+        fs::remove_dir_all(root).unwrap();
+    }
 }
