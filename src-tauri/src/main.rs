@@ -22,6 +22,7 @@ struct ArtifactSummary {
     header_hex: String,
     detected_format: &'static str,
     classification: &'static str,
+    artifact_kind: &'static str,
     platform_markers: Vec<&'static str>,
     compatibility: &'static str,
 }
@@ -484,6 +485,7 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
             header_hex: report.header_hex,
             detected_format: report.detected_format,
             classification: report.classification,
+        artifact_kind: report.artifact_kind,
             platform_markers: report.platform_markers,
             compatibility: report.compatibility,
         })
