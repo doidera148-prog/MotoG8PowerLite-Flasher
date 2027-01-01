@@ -36,13 +36,13 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     let header_hex = header.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join(" ");
     let detected_format = if header.starts_with(b"MZ") {
         "PE/DOS executable header"
-    } else if header.starts_with(b"\\x7fELF") {
+    } else if header.starts_with(b"\x7fELF") {
         "ELF executable header"
-    } else if header.starts_with(b"PK\\x03\\x04") {
+    } else if header.starts_with(b"PK\x03\x04") {
         "ZIP archive"
     } else if header.starts_with(b"ANDR") {
         "Android boot image-like header"
-    } else if header.starts_with(b"\\x3a\\xff\\x26\\xed") {
+    } else if header.starts_with(b"\x3a\xff\x26\xed") {
         "Android Sparse image"
     } else {
         "Raw/unknown binary"
