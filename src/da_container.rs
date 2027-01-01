@@ -364,9 +364,44 @@ mod tests {
         assert_eq!(report.entries[0].hw_sub_code, 0x8A00);
         assert_eq!(report.entries[0].section_count, 3);
         assert_eq!(report.entries[0].sections.len(), 3);
-        assert_eq!(report.entries[0].sections[0].file_size, 624);
-        assert_eq!(report.entries[0].sections[1].signature_size, 216_728);
-        assert_eq!(report.entries[0].sections[2].file_offset, 231_796);
+        assert_eq!(
+            report.entries[0].sections,
+            vec![
+                super::DaSectionMetadata {
+                    file_offset: 14_188,
+                    file_size: 624,
+                    load_address: 0x5000_0000,
+                    signature_size: 0,
+                },
+                super::DaSectionMetadata {
+                    file_offset: 14_812,
+                    file_size: 216_984,
+                    load_address: 0x0020_0000,
+                    signature_size: 216_728,
+                },
+                super::DaSectionMetadata {
+                    file_offset: 231_796,
+                    file_size: 297_356,
+                    load_address: 0x4000_0000,
+                    signature_size: 297_100,
+                },
+            ]
+        );
+        assert_eq!(
+            report.entries[0].sections[0].file_offset
+                + report.entries[0].sections[0].file_size,
+            report.entries[0].sections[1].file_offset
+        );
+        assert_eq!(
+            report.entries[0].sections[1].file_offset
+                + report.entries[0].sections[1].file_size,
+            report.entries[0].sections[2].file_offset
+        );
+        assert_eq!(
+            report.entries[0].sections[2].file_offset
+                + report.entries[0].sections[2].file_size,
+            report.file_size as u32
+        );
         assert_eq!(report.signature_validation, "not_performed");
         assert_eq!(report.device_compatibility, "not_verified");
         assert!(!report.artifact_executed);
