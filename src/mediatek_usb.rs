@@ -31,7 +31,7 @@ pub enum MediaTekUsbSessionState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaTekUsbEndpoint {
     pub address: u8,
-    pub attributes: u8,
+    pub transfer_type: u8,
     pub max_packet_size: u16,
     pub interval: u8,
 }
@@ -140,7 +140,7 @@ fn discover_mediatek_usb_devices_with_context<T: UsbContext>(
                                     .endpoint_descriptors()
                                     .map(|endpoint| MediaTekUsbEndpoint {
                                         address: endpoint.address(),
-                                        attributes: match endpoint.transfer_type() {
+                                        transfer_type: match endpoint.transfer_type() {
                                             rusb::TransferType::Control => 0,
                                             rusb::TransferType::Isochronous => 1,
                                             rusb::TransferType::Bulk => 2,
@@ -245,13 +245,13 @@ fn build_observation(
 /// Return true only when an interface exposes both bulk directions.
 pub fn interface_has_bulk_in_out_pair(interface: &MediaTekUsbInterface) -> bool {
     let has_bulk_in = interface.endpoints.iter().any(|endpoint| {
-        endpoint.attributes & 0x03 == 0x02
+        endpoint.transfer_type == 0x02
             && endpoint.address & 0x0f != 0
             && endpoint.address & 0x70 == 0
             && endpoint.address & 0x80 != 0
     });
     let has_bulk_out = interface.endpoints.iter().any(|endpoint| {
-        endpoint.attributes & 0x03 == 0x02
+        endpoint.transfer_type == 0x02
             && endpoint.address & 0x0f != 0
             && endpoint.address & 0x70 == 0
             && endpoint.address & 0x80 == 0
@@ -440,32 +440,39 @@ mod tests {
         };
         let bulk_in = MediaTekUsbEndpoint {
             address: 0x81,
-            attributes: 0x02,
+            transfer_type: 0x02,
             max_packet_size: 512,
             interval: 0,
         };
         let bulk_out = MediaTekUsbEndpoint {
             address: 0x02,
-            attributes: 0x02,
+            transfer_type: 0x02,
             max_packet_size: 512,
             interval: 0,
         };
         let interrupt_in = MediaTekUsbEndpoint {
             address: 0x83,
-            attributes: 0x03,
+            transfer_type: 0x03,
             max_packet_size: 16,
             interval: 1,
         };
         let endpoint_zero_in = MediaTekUsbEndpoint {
             address: 0x80,
-            attributes: 0x02,
+            transfer_type: 0x02,
             max_packet_size: 64,
             interval: 0,
         };
         let endpoint_zero_out = MediaTekUsbEndpoint {
             address: 0x00,
-            attributes: 0x02,
+            transfer_type: 0x02,
             max_packet_size: 64,
+            interval: 0,
+        };
+
+        let reserved_address_bits = MediaTekUsbEndpoint {
+            address: 0x91,
+            transfer_type: 0x02,
+            max_packet_size: 512,
             interval: 0,
         };
 
@@ -481,10 +488,14 @@ mod tests {
             interrupt_in,
         ])));
         // Endpoint zero is reserved for control transfers and is not a valid
-        // bulk endpoint even if malformed descriptor attributes claim otherwise.
+        // bulk endpoint even if malformed descriptor transfer_type claim otherwise.
         assert!(!interface_has_bulk_in_out_pair(&interface(vec![
             endpoint_zero_in,
             endpoint_zero_out,
+        ])));
+        assert!(!interface_has_bulk_in_out_pair(&interface(vec![
+            reserved_address_bits,
+            bulk_out,
         ])));
     }
 
@@ -636,7 +647,7 @@ mod tests {
             protocol_code: 0,
             endpoints: vec![MediaTekUsbEndpoint {
                 address: 0x81,
-                attributes: 2,
+                transfer_type: 2,
                 max_packet_size: 512,
                 interval: 0,
             }],
