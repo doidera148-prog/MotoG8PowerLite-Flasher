@@ -512,6 +512,25 @@ mod tests {
     }
 
     #[test]
+    fn parses_three_gib_dont_care_with_crc_without_expansion() {
+        const THREE_GIB_BLOCKS: u32 = 786_432;
+        let mut state = !0_u32;
+        super::consume_zeros(3_u64 * 1024 * 1024 * 1024, &mut state);
+        let checksum = super::crc32_final(state);
+        let image = sparse(
+            &[
+                (0xcac3, THREE_GIB_BLOCKS, Vec::new()),
+                (0xcac4, 0, checksum.to_le_bytes().to_vec()),
+            ],
+            THREE_GIB_BLOCKS,
+        );
+        let report = inspect_sparse(&mut Cursor::new(image)).expect("valid 3 GiB DONT_CARE image");
+        assert_eq!(report.logical_size, 3_u64 * 1024 * 1024 * 1024);
+        assert_eq!(report.dont_care_blocks, u64::from(THREE_GIB_BLOCKS));
+        assert_eq!(report.crc32_chunks_validated, 1);
+    }
+
+    #[test]
     fn validates_nonzero_global_image_checksum() {
         let payload = vec![0x33; 4096];
         let mut state = !0_u32;
@@ -521,6 +540,20 @@ mod tests {
         image[24..28].copy_from_slice(&checksum.to_le_bytes());
         let report = inspect_sparse(&mut Cursor::new(image)).expect("valid global checksum");
         assert_eq!(report.image_checksum_status, "valid");
+    }
+
+    #[test]
+    fn rejects_corrupted_global_image_checksum() {
+        let payload = vec![0x33; 4096];
+        let mut state = !0_u32;
+        state = super::crc32_update(state, &payload);
+        let checksum = super::crc32_final(state);
+        let mut image = sparse(&[(0xcac1, 1, payload)], 1);
+        image[24..28].copy_from_slice(&(checksum ^ 1).to_le_bytes());
+        assert_eq!(
+            inspect_sparse(&mut Cursor::new(image)),
+            Err(SparseParseError::InvalidChecksum)
+        );
     }
 
     #[test]
