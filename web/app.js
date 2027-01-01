@@ -12,6 +12,8 @@ const firmwarePath = document.querySelector("#firmware-path");
 const firmwareResult = document.querySelector("#firmware-result");
 const preflightButton = document.querySelector("#inspect-preflight");
 const mediatekUsbButton = document.querySelector("#inspect-mediatek-usb");
+const mediatekUsbWatchButton = document.querySelector("#watch-mediatek-usb");
+const mediatekUsbTimelineResult = document.querySelector("#mediatek-usb-timeline-result");
 const mediatekUsbResult = document.querySelector("#mediatek-usb-result");
 
 const mediatekUsbHistory = [];
@@ -96,6 +98,44 @@ mediatekUsbButton.addEventListener("click", async () => {
     showError(mediatekUsbResult, String(error));
   } finally {
     mediatekUsbButton.disabled = false;
+  }
+});
+
+
+mediatekUsbWatchButton.addEventListener("click", async () => {
+  if (!isTauri()) return showError(mediatekUsbTimelineResult, "A observação temporizada está disponível no aplicativo desktop Tauri.");
+  mediatekUsbWatchButton.disabled = true;
+  mediatekUsbTimelineResult.textContent = "Observando enumeração USB por 12 segundos. Conecte o aparelho desligado durante esta janela…";
+  mediatekUsbTimelineResult.dataset.state = "idle";
+  try {
+    const report = await invoke("observe_mediatek_usb_window", { windowMs: 12000 });
+    const summary = document.createElement("p");
+    summary.textContent = \`Janela: \${(report.elapsed_ms / 1000).toFixed(1)} s · capturas: \${report.samples} · amostras com candidato BROM: \${report.brom_candidate_samples} · Preloader: \${report.preloader_samples} · inconclusivas: \${report.inconclusive_samples}.\`;
+    const boundary = document.createElement("p");
+    boundary.className = "hint";
+    boundary.textContent = report.brom_candidate_samples > 0
+      ? "0E8D:0003 apareceu em uma ou mais capturas. Isso confirma somente a observação do VID/PID candidato, não uma sessão BROM ativa nem identidade do aparelho."
+      : "Nenhuma captura observou 0E8D:0003. Uma janela USB muito curta pode ocorrer entre amostras; repita com o observador iniciado antes de conectar.";
+    const list = document.createElement("ol");
+    for (const event of report.events) {
+      const item = document.createElement("li");
+      const changes = [];
+      if (event.connected.length) changes.push(\`conectou: \${event.connected.join(", ")}\`);
+      if (event.disconnected.length) changes.push(\`desconectou: \${event.disconnected.join(", ")}\`);
+      item.textContent = \`+\${event.elapsed_ms} ms — \${changes.join(" · ") || "estado alterado"} · presentes: \${event.present.join(", ") || "nenhum"}\`;
+      list.append(item);
+    }
+    if (report.events.length === 0) {
+      const item = document.createElement("li");
+      item.textContent = "Nenhuma transição de enumeração observada durante a janela.";
+      list.append(item);
+    }
+    mediatekUsbTimelineResult.replaceChildren(summary, boundary, list);
+    mediatekUsbTimelineResult.dataset.state = report.inconclusive_samples ? "warning" : "success";
+  } catch (error) {
+    showError(mediatekUsbTimelineResult, String(error));
+  } finally {
+    mediatekUsbWatchButton.disabled = false;
   }
 });
 
