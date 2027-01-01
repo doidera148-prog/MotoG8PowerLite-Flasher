@@ -7,6 +7,7 @@ description = "Read-only ADB and Fastboot discovery for the Moto G8 Power Lite X
 license = "GPL-3.0-only"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 quick-xml = { version = "=0.38.4", default-features = false }
 rusb = { version = "0.9.4", features = ["vendored"] }
 serialport = "4.7"
