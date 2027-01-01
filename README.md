@@ -128,7 +128,7 @@ This is an independent community project and is not affiliated with or endorsed 
 
 ### Passive MediaTek USB observation history
 
-The GUI can retain up to 10 manually requested MediaTek USB observation summaries in memory for the current session. This is not automatic hotplug detection: no background polling, device opening, USB transfers, serial-number reads, or persistent history are used. Descriptor failures with no confirmed device are reported as inconclusive rather than as confirmed device absence.
+The GUI retains up to 10 manual MediaTek USB snapshot summaries in memory. An additional, explicitly started 12-second observer samples USB descriptors at approximately 80 ms intervals and records VID/PID connect/disconnect transitions with monotonic elapsed time. It reuses one libusb context, never opens devices, claims interfaces, reads serial strings, sends transfers, or persists the timeline. Shorter-than-sample-window BROM appearances may still be missed; an observed `0E8D:0003` remains a BROM candidate, not a protocol-session confirmation. Descriptor failures with no confirmed device are reported as inconclusive rather than as confirmed device absence.
 
 
 The passive MediaTek observer exposes three explicit snapshot states: `not_detected` (enumeration completed without a visible MediaTek VID), `devices_observed` (at least one MediaTek descriptor was readable, even if another read warned), and `inconclusive` (no MediaTek device was confirmed because descriptor enumeration had failures). These are observations only, not proof of hardware absence or BROM authentication.
