@@ -51,3 +51,34 @@ The upstream Motorola experiments repository declares other Motorola/MediaTek de
 The timed observer retains a monotonic `brom_seen` flag for the full capture window. A later Preloader PID observation is therefore detected even if one or more intermediate enumerations contain no MediaTek device. This avoids requiring BROM disconnect and Preloader arrival to occur in adjacent samples. The event is still only a VID/PID sequence; it is not a BROM handshake, Preloader handshake, or device identity assertion. Unit tests cover the empty-sample gap, Preloader-before-BROM, simultaneous presence, and missing-Preloader cases.
 
 The UI/API stage key `preloader_pid_matched` intentionally describes only the exact USB PID match. It must not be rendered as a completed Preloader protocol handshake. A successful serial handshake + GET_HW_CODE/GET_HW_SW_VER remains a separate explicit action.
+
+## Protocol review: serial Preloader versus raw USB BROM
+
+A closer comparison of the upstream implementations confirms that these are distinct transports and must not be merged into one generic “BROM mode” state:
+
+- `moto-experiments/src/device.py` opens the `0E8D:2000` serial interface at 115200 baud. Its synchronization loop sends `A0` until `5F`, then checks `0A/F5`, `50/AF`, and `05/FA`. Its read-only identification commands are `FD` and `FC`.
+- `mtkclient/Library/Port.py` has separate CDC/serial and raw USB paths. Its raw USB BROM path configures line coding/control state and performs the same complementary-byte synchronization over USB endpoints. That is not evidence that a `0E8D:0003` device exposes a serial port or that the XT2055-2 can use the same path without device-specific validation.
+- The current implementation deliberately follows the serial Preloader reference only. It does not send transfers to the BROM candidate PID `0003`. The passive USB endpoint inventory is not a transport connection.
+
+The current serial probe is stricter than the reference helper in one important respect: it checks the command echo byte rather than merely consuming it. This is intentional. The `FC` response is represented as the one-byte command echo followed by four little-endian 16-bit fields (subcode, HW version, SW version, status); `FD` is the echo followed by HWCODE and status. Both status fields must be zero.
+
+### Diagnostic classification
+
+The Preloader report now differentiates:
+- port enumeration failure and no matching serial candidate;
+- port open failure;
+- handshake timeout versus a returned but unexpected handshake byte;
+- identification command timeout versus malformed/unsuccessful protocol response;
+- mixed results when multiple candidate ports produce different outcomes.
+
+Timeouts are not treated as proof that the handset is absent or that it is in the wrong boot stage. They can also reflect USB timing, host scheduling, driver behavior, cable/power instability, or another process owning the port. The report intentionally omits port names and serial strings.
+
+### Evidence boundary and next validation
+
+A CI pass validates compilation, unit tests, Clippy, and packaging; it does not validate electrical/USB behavior on the XT2055-2. The next hardware check must capture, without writes:
+1. the exact USB VID/PID and interface descriptors observed by the host;
+2. whether the serial candidate appears as `0E8D:2000`;
+3. whether the bounded serial handshake succeeds;
+4. the returned HWCODE and version fields, compared with the expected MT6765 HWCODE `0x0766`.
+
+If the phone appears only as raw USB BROM (`0E8D:0003`), the present serial Preloader probe is not applicable. That result should be recorded as a separate transport requirement, not “fixed” by broadening the serial PID allowlist or assuming a Preloader-to-BROM transition.
