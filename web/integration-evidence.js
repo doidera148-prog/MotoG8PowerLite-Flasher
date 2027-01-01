@@ -86,6 +86,14 @@ export function buildIntegrationEvidenceExport(generatedAt = new Date().toISOStr
       codename: "blackjack",
       platform: "MediaTek MT6765"
     },
+    usb_observation_semantics: {
+      scope: "DESCRIPTOR_ONLY",
+      handset_model_verified_by_usb: false,
+      protocol_session_started: false,
+      service_authorization_verified: false,
+      active_transport_allowed: false,
+      note: "VID/PID e interfaces são observações do barramento USB; não identificam criptograficamente o aparelho nem demonstram prontidão BROM, sessão de protocolo ou autorização Motorola."
+    },
     assessment: {
       decision: "NOT_APPROVED",
       active_transport_allowed: false,
