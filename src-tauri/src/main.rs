@@ -16,6 +16,12 @@ use xt2055_diagnostics::{
 };
 
 #[derive(Serialize)]
+struct ArtifactMarkerOffsetSummary {
+    marker: &'static str,
+    offset: u64,
+}
+
+#[derive(Serialize)]
 struct ArtifactSummary {
     file_size: u64,
     sha256: String,
@@ -24,7 +30,7 @@ struct ArtifactSummary {
     classification: &'static str,
     artifact_kind: &'static str,
     platform_markers: Vec<&'static str>,
-    marker_offsets: Vec<ArtifactMarkerOffset>,
+    marker_offsets: Vec<ArtifactMarkerOffsetSummary>,
     compatibility: &'static str,
 }
 
@@ -488,7 +494,14 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
             classification: report.classification,
             artifact_kind: report.artifact_kind,
             platform_markers: report.platform_markers,
-            marker_offsets: report.marker_offsets,
+            marker_offsets: report
+                .marker_offsets
+                .into_iter()
+                .map(|entry| ArtifactMarkerOffsetSummary {
+                    marker: entry.marker,
+                    offset: entry.offset,
+                })
+                .collect(),
             compatibility: report.compatibility,
         })
     })
