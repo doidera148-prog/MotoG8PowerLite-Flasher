@@ -221,6 +221,27 @@ mod tests {
     }
 
     #[test]
+    fn identifies_scatter_from_multiple_structural_text_markers() {
+        let path = temp_file(b"- general:\n  platform: MTK\n- partition_index: SYS0\n");
+        let report = inspect_artifact(&path).expect("inspect scatter fixture");
+        fs::remove_file(path).expect("remove fixture");
+        assert_eq!(report.artifact_kind, "mediatek_scatter_candidate");
+    }
+
+    #[test]
+    fn auth_extension_is_only_reported_as_an_unverified_candidate() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("xt2055-auth-{unique}.auth"));
+        fs::write(&path, b"synthetic auth fixture").expect("write fixture");
+        let report = inspect_artifact(&path).expect("inspect auth fixture");
+        fs::remove_file(path).expect("remove fixture");
+        assert_eq!(report.artifact_kind, "authorization_file_candidate_unverified");
+    }
+
+    #[test]
     fn rejects_files_above_the_inspection_limit() {
         let path = temp_file(&[]);
         let file = std::fs::OpenOptions::new()
