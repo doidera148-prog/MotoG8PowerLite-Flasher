@@ -388,23 +388,19 @@ mod tests {
             ]
         );
         assert_eq!(
-            report.entries[0].sections[0].file_offset
-                + report.entries[0].sections[0].file_size,
+            report.entries[0].sections[0].file_offset + report.entries[0].sections[0].file_size,
             report.entries[0].sections[1].file_offset
         );
         assert_eq!(
-            report.entries[0].sections[1].file_offset
-                + report.entries[0].sections[1].file_size,
+            report.entries[0].sections[1].file_offset + report.entries[0].sections[1].file_size,
             report.entries[0].sections[2].file_offset
         );
         assert_eq!(
-            report.entries[0].sections[2].file_offset
-                + report.entries[0].sections[2].file_size,
+            report.entries[0].sections[2].file_offset + report.entries[0].sections[2].file_size,
             report.file_size as u32
         );
         assert_eq!(report.signature_validation, "not_performed");
         assert_eq!(report.device_compatibility, "not_verified");
         assert!(!report.artifact_executed);
     }
-
 }
