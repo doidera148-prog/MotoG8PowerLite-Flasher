@@ -441,3 +441,56 @@ document.querySelector("#export-integration-evidence").addEventListener("click",
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 });
+
+const artifactPath = document.querySelector("#artifact-path");
+const artifactResult = document.querySelector("#artifact-result");
+const selectArtifactButton = document.querySelector("#select-artifact");
+const inspectArtifactButton = document.querySelector("#inspect-artifact");
+
+selectArtifactButton.addEventListener("click", async () => {
+  if (!isTauri()) return showError(artifactResult, "A seleção de arquivos está disponível no aplicativo desktop Tauri.");
+  try {
+    const selected = await open({ multiple: false, directory: false });
+    if (typeof selected === "string") {
+      artifactPath.value = selected;
+      artifactResult.textContent = "Arquivo selecionado. A inspeção será somente leitura.";
+      artifactResult.dataset.state = "idle";
+    }
+  } catch (error) {
+    showError(artifactResult, `Não foi possível selecionar o arquivo: ${String(error)}`);
+  }
+});
+
+inspectArtifactButton.addEventListener("click", async () => {
+  if (!isTauri()) return showError(artifactResult, "A inspeção está disponível no aplicativo desktop Tauri.");
+  const path = artifactPath.value.trim();
+  if (!path) return showError(artifactResult, "Selecione primeiro um arquivo DA, payload ou Preloader.");
+  inspectArtifactButton.disabled = true;
+  artifactResult.textContent = "Calculando SHA-256 e lendo o cabeçalho em fluxo…";
+  try {
+    const report = await invoke("inspect_da_artifact", { path });
+    const rows = [
+      ["Tamanho", formatBytes(report.file_size)],
+      ["Formato detectado", report.detected_format],
+      ["Classificação", report.classification],
+      ["SHA-256", report.sha256],
+      ["Cabeçalho (hex)", report.header_hex || "Arquivo vazio"],
+      ["Marcadores de plataforma", report.platform_markers.length ? report.platform_markers.join(", ") : "Nenhum marcador reconhecido"],
+      ["Compatibilidade", report.compatibility]
+    ];
+    const list = document.createElement("dl");
+    for (const [label, value] of rows) {
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = label;
+      detail.textContent = String(value);
+      list.append(term, detail);
+    }
+    artifactResult.replaceChildren(list);
+    artifactResult.dataset.state = "success";
+  } catch (error) {
+    showError(artifactResult, String(error));
+  } finally {
+    inspectArtifactButton.disabled = false;
+  }
+});
