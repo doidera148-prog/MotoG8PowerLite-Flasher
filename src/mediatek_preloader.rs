@@ -250,8 +250,8 @@ fn parse_hw_sw_version_response(response: &[u8; 9]) -> Result<(u16, u16, u16), s
 
 /// Read the requested byte count while tolerating short timeout gaps, as the
 /// upstream serial transport does. A single overall deadline bounds the probe.
-fn read_exact_with_deadline(
-    port: &mut dyn SerialPort,
+fn read_exact_with_deadline<R: std::io::Read>(
+    port: &mut R,
     buffer: &mut [u8],
     timeout: Duration,
 ) -> Result<(), std::io::Error> {
@@ -336,6 +336,59 @@ mod tests {
     fn rejects_nonzero_hw_sw_status() {
         let response = [0xfc, 0, 0, 0, 0, 0, 0, 1, 0];
         assert!(parse_hw_sw_version_response(&response).is_err());
+    }
+
+    struct ChunkedReader<R> {
+        inner: R,
+        max_chunk: usize,
+    }
+
+    impl<R: std::io::Read> std::io::Read for ChunkedReader<R> {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            let limit = buffer.len().min(self.max_chunk);
+            self.inner.read(&mut buffer[..limit])
+        }
+    }
+
+    struct EmptyReader;
+
+    impl std::io::Read for EmptyReader {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            Ok(0)
+        }
+    }
+
+    #[test]
+    fn read_exact_with_deadline_accumulates_partial_reads() {
+        let source = std::io::Cursor::new(vec![0x10, 0x20, 0x30, 0x40]);
+        let mut reader = ChunkedReader {
+            inner: source,
+            max_chunk: 1,
+        };
+        let mut response = [0_u8; 4];
+
+        super::read_exact_with_deadline(
+            &mut reader,
+            &mut response,
+            std::time::Duration::from_millis(50),
+        )
+        .expect("partial reads should be accumulated");
+
+        assert_eq!(response, [0x10, 0x20, 0x30, 0x40]);
+    }
+
+    #[test]
+    fn read_exact_with_deadline_stops_after_empty_reader_timeout() {
+        let mut reader = EmptyReader;
+        let mut response = [0_u8; 1];
+        let error = super::read_exact_with_deadline(
+            &mut reader,
+            &mut response,
+            std::time::Duration::from_millis(5),
+        )
+        .expect_err("an empty reader must time out");
+
+        assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
     }
 
     #[test]
