@@ -4,8 +4,8 @@
 //! src/commands.py; cross-checked against bkerler/mtkclient (GPL-3.0),
 //! mtkclient/Library/Port.py.
 //!
-//! This module intentionally implements only the Preloader handshake and
-//! GET_HW_CODE (0xFD). It does not query MEID/SOC-ID, upload or jump to a DA,
+//! This module intentionally implements only the Preloader handshake,
+//! GET_HW_CODE (0xFD), and GET_HW_SW_VER (0xFC). It does not query MEID/SOC-ID, upload or jump to a DA,
 //! access arbitrary memory, negotiate authentication, or write device storage.
 
 use serde::Serialize;
@@ -18,12 +18,16 @@ const PRELOADER_PID: u16 = 0x2000;
 const PRELOADER_BAUD: u32 = 115_200;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_millis(350);
 const IO_TIMEOUT: Duration = Duration::from_millis(80);
+const CMD_GET_HW_SW_VER: u8 = 0xfc;
 const CMD_GET_HW_CODE: u8 = 0xfd;
 const EXPECTED_MT6765_HW_CODE: u16 = 0x0766;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PreloaderIdentity {
     pub hw_code: u16,
+    pub hw_sub_code: u16,
+    pub hw_version: u16,
+    pub sw_version: u16,
     pub matches_mt6765: bool,
 }
 
@@ -107,7 +111,17 @@ fn probe_port(port_name: &str) -> Result<PreloaderIdentity, ProbeError> {
         .map_err(|_| ProbeError::Open)?;
 
     perform_handshake(&mut *port).map_err(|_| ProbeError::Handshake)?;
-    query_hw_code(&mut *port).map_err(|_| ProbeError::Protocol)
+    let hw_code = query_hw_code(&mut *port).map_err(|_| ProbeError::Protocol)?;
+    let (hw_sub_code, hw_version, sw_version) =
+        query_hw_sw_version(&mut *port).map_err(|_| ProbeError::Protocol)?;
+
+    Ok(PreloaderIdentity {
+        hw_code,
+        hw_sub_code,
+        hw_version,
+        sw_version,
+        matches_mt6765: hw_code == EXPECTED_MT6765_HW_CODE,
+    })
 }
 
 fn perform_handshake(port: &mut dyn SerialPort) -> std::io::Result<()> {
@@ -155,7 +169,7 @@ fn query_hw_code(port: &mut dyn SerialPort) -> Result<PreloaderIdentity, std::io
     // The reference implementation consumes the command echo before the
     // two-byte HW code and two-byte status fields.
     let mut echo = [0_u8; 1];
-    port.read_exact(&mut echo)?;
+    read_exact_with_deadline(port, &mut echo, Duration::from_millis(500))?;
     if echo[0] != CMD_GET_HW_CODE {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
@@ -165,8 +179,8 @@ fn query_hw_code(port: &mut dyn SerialPort) -> Result<PreloaderIdentity, std::io
 
     let mut hw_code_bytes = [0_u8; 2];
     let mut status_bytes = [0_u8; 2];
-    port.read_exact(&mut hw_code_bytes)?;
-    port.read_exact(&mut status_bytes)?;
+    read_exact_with_deadline(port, &mut hw_code_bytes, Duration::from_millis(500))?;
+    read_exact_with_deadline(port, &mut status_bytes, Duration::from_millis(500))?;
 
     let hw_code = u16::from_le_bytes(hw_code_bytes);
     let status = u16::from_le_bytes(status_bytes);
@@ -177,10 +191,78 @@ fn query_hw_code(port: &mut dyn SerialPort) -> Result<PreloaderIdentity, std::io
         ));
     }
 
-    Ok(PreloaderIdentity {
-        hw_code,
-        matches_mt6765: hw_code == EXPECTED_MT6765_HW_CODE,
-    })
+    Ok(hw_code)
+}
+
+fn query_hw_sw_version(
+    port: &mut dyn SerialPort,
+) -> Result<(u16, u16, u16), std::io::Error> {
+    port.write_all(&[CMD_GET_HW_SW_VER])?;
+
+    let mut response = [0_u8; 8];
+    read_exact_with_deadline(port, &mut response, Duration::from_millis(700))?;
+
+    if response[0] != CMD_GET_HW_SW_VER {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "Preloader HW/SW version command echo mismatch",
+        ));
+    }
+
+    let hw_sub_code = u16::from_le_bytes([response[1], response[2]]);
+    let hw_version = u16::from_le_bytes([response[3], response[4]]);
+    let sw_version = u16::from_le_bytes([response[5], response[6]]);
+    let status = u16::from_le_bytes([response[7], 0]);
+
+    if status != 0 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "Preloader HW/SW version returned a non-zero status",
+        ));
+    }
+
+    Ok((hw_sub_code, hw_version, sw_version))
+}
+
+/// Read the requested byte count while tolerating short timeout gaps, as the
+/// upstream serial transport does. A single overall deadline bounds the probe.
+fn read_exact_with_deadline(
+    port: &mut dyn SerialPort,
+    buffer: &mut [u8],
+    timeout: Duration,
+) -> Result<(), std::io::Error> {
+    let deadline = Instant::now() + timeout;
+    let mut offset = 0;
+
+    while offset < buffer.len() {
+        match port.read(&mut buffer[offset..]) {
+            Ok(0) => {
+                if Instant::now() >= deadline {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::TimedOut,
+                        "Preloader response timed out",
+                    ));
+                }
+            }
+            Ok(count) => offset += count,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+                ) =>
+            {
+                if Instant::now() >= deadline {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::TimedOut,
+                        "Preloader response timed out",
+                    ));
+                }
+            }
+            Err(error) => return Err(error),
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
