@@ -15,33 +15,56 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/cache@v4
+
+      # Gera o lockfile antes de calcular a chave do cache Rust.
+      - name: Resolve Rust dependency lockfile
+        run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+
+      # Reutiliza registry, git checkouts e artefatos compilados.
+      - name: Cache Rust build
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: linux-deb-cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: linux-deb-cargo-${{ runner.os }}-
+          key: linux-deb-rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/Cargo.toml') }}
+          restore-keys: |
+            linux-deb-rust-${{ runner.os }}-
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      # Cache npm sem setup-node/cache, que exige lockfile no repositório.
+      - name: Cache npm downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: linux-deb-npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            linux-deb-npm-${{ runner.os }}-
+
       - name: Install Tauri Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+
       - name: Install frontend dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
+
       - name: Build Debian package
         run: npm run build
+
       - name: Verify Debian package metadata
         run: |
           DEB="$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' -print -quit)"
           test -n "$DEB"
           dpkg-deb --info "$DEB"
           dpkg-deb --contents "$DEB"
+
       - name: Upload .deb
         uses: actions/upload-artifact@v4
         with:
