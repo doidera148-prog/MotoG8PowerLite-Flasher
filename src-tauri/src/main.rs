@@ -340,6 +340,7 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
                     stage: match device.stage {
                         MediaTekUsbStage::BootRomCandidate => "boot_rom_candidate",
                         MediaTekUsbStage::PreloaderObserved => "preloader_observed",
+                        MediaTekUsbStage::PreloaderCandidate => "preloader_candidate",
                         MediaTekUsbStage::Ambiguous => "ambiguous",
                     },
                     session_state: match device.session_state {
@@ -402,7 +403,7 @@ fn usb_sequence_note(timeline: &xt2055_diagnostics::mediatek_usb::MediaTekUsbTim
     if timeline.inconclusive_samples > 0 {
         "Houve amostras inconclusivas; a sequência pode estar incompleta."
     } else if timeline.brom_candidate_samples == 0 && timeline.preloader_samples > 0 {
-        "0E8D:2000 (Preloader) foi observado, mas 0E8D:0003 (candidato BROM) não apareceu nas amostras. Isso não exclui uma janela BROM anterior ou curta demais."
+        "Um PID da lista pública de Preloader MediaTek foi observado, mas 0E8D:0003 (candidato BROM) não apareceu nas amostras. Isso não exclui uma janela BROM anterior ou curta demais."
     } else if timeline.brom_candidate_samples == 0 {
         "0E8D:0003 não apareceu nas amostras. Uma janela curta pode ter sido perdida entre capturas."
     } else if timeline.preloader_after_brom_ms.is_some() {
