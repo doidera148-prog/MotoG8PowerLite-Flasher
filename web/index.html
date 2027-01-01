@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self';">
+  <title>Moto G8 Power Lite Flasher</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div><span class="eyebrow">RECOVERY CEL · LINUX</span><h1>Moto G8 Power Lite Flasher</h1><p>XT2055-2 · MediaTek MT6765</p></div>
+    <span class="version" id="version">v0.1.0</span>
+  </header>
+  <main>
+    <section class="hero panel">
+      <div><span class="eyebrow">CENTRAL DE RECUPERAÇÃO</span><h2>Reinstalação da ROM oficial</h2><p>Diagnóstico, identificação do aparelho e validação do firmware em um único fluxo.</p></div>
+      <div class="status" id="connection-status"><i></i><span>Nenhum dispositivo identificado</span></div>
+    </section>
+    <div class="grid">
+      <section class="panel">
+        <div class="section-head"><div><span class="step">01</span><h3>Dispositivo USB</h3></div><button id="refresh-usb" class="secondary">Atualizar</button></div>
+        <p class="muted">Leitura passiva do barramento USB. Não inicia handshake nem altera o aparelho.</p>
+        <div id="devices" class="empty">Aguardando leitura do barramento USB…</div>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><span class="step">02</span><h3>Motor MTKClient</h3></div><button id="run-doctor" class="secondary">Diagnosticar</button></div>
+        <div id="doctor" class="empty">Diagnóstico ainda não executado.</div>
+      </section>
+      <section class="panel wide">
+        <div class="section-head"><div><span class="step">03</span><h3>Firmware oficial</h3></div><label class="file-button">Selecionar arquivo<input id="firmware-file" type="file"></label></div>
+        <p class="muted">Selecione o pacote oficial obtido de uma fonte confiável. A análise atual calcula tamanho e SHA-256; não grava partições.</p>
+        <div id="firmware" class="empty">Nenhum firmware selecionado.</div>
+      </section>
+      <section class="panel wide">
+        <div class="section-head"><div><span class="step">04</span><h3>Relatório e segurança</h3></div><span class="pill">Somente leitura</span></div>
+        <div id="log" class="log" aria-live="polite">Aplicativo iniciado. Aguardando ações.</div>
+      </section>
+    </div>
+    <footer>Este build é a base integrada da interface Linux. A gravação só será habilitada após validar o fluxo específico do XT2055-2, o pacote oficial e as condições de autenticação suportadas.</footer>
+  </main>
+</body>
+</html>

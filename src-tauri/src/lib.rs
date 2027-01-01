@@ -1,0 +1,103 @@
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::{fs, path::Path, process::Command};
+
+#[derive(Serialize)]
+struct UsbDevice {
+    bus_path: String,
+    vendor_id: String,
+    product_id: String,
+    manufacturer: Option<String>,
+    product: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Doctor {
+    python_available: bool,
+    adapter_exit_code: Option<i32>,
+    adapter_json: Option<serde_json::Value>,
+    output: String,
+}
+
+#[derive(Serialize)]
+struct FirmwareInfo {
+    path: String,
+    size_bytes: u64,
+    sha256: String,
+    extension: String,
+    warning: String,
+}
+
+#[tauri::command]
+fn list_usb_devices() -> Result<Vec<UsbDevice>, String> {
+    let root = Path::new("/sys/bus/usb/devices");
+    let entries = fs::read_dir(root).map_err(|e| format!("Não foi possível ler USB sysfs: {e}"))?;
+    let mut devices = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let vendor = match fs::read_to_string(path.join("idVendor")) { Ok(v) => v.trim().to_ascii_lowercase(), Err(_) => continue };
+        let product = match fs::read_to_string(path.join("idProduct")) { Ok(v) => v.trim().to_ascii_lowercase(), Err(_) => continue };
+        let read_optional = |name: &str| fs::read_to_string(path.join(name)).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+        devices.push(UsbDevice {
+            bus_path: entry.file_name().to_string_lossy().into_owned(),
+            vendor_id: vendor,
+            product_id: product,
+            manufacturer: read_optional("manufacturer"),
+            product: read_optional("product"),
+        });
+    }
+    devices.sort_by(|a,b| a.bus_path.cmp(&b.bus_path));
+    Ok(devices)
+}
+
+#[tauri::command]
+fn run_doctor() -> Doctor {
+    let result = Command::new("python3")
+        .arg("app/adapter/mtkclient_adapter.py")
+        .arg("doctor")
+        .output();
+    match result {
+        Ok(out) => Doctor {
+            python_available: true,
+            adapter_exit_code: out.status.code(),
+            adapter_json: serde_json::from_slice(&out.stdout).ok(),
+            output: String::from_utf8_lossy(&out.stderr).to_string(),
+        },
+        Err(e) => Doctor { python_available: false, adapter_exit_code: None, adapter_json: None, output: e.to_string() },
+    }
+}
+
+#[tauri::command]
+fn inspect_firmware(path: String) -> Result<FirmwareInfo, String> {
+    let p = Path::new(&path);
+    if !p.is_file() { return Err("O caminho não aponta para um arquivo regular.".into()); }
+    let metadata = fs::metadata(p).map_err(|e| e.to_string())?;
+    let bytes = fs::read(p).map_err(|e| e.to_string())?;
+    let hash = hex::encode(Sha256::digest(&bytes));
+    let extension = p.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
+    let warning = if ["zip", "xml", "scatter", "txt"].contains(&extension.as_str()) {
+        "Arquivo identificado pelo tipo. Ainda é necessário validar pacote, modelo, partições e origem antes de qualquer gravação.".to_string()
+    } else {
+        "Formato não reconhecido como pacote de firmware comum. Nenhuma gravação foi iniciada.".to_string()
+    };
+    Ok(FirmwareInfo { path, size_bytes: metadata.len(), sha256: hash, extension, warning })
+}
+
+#[tauri::command]
+fn app_info() -> serde_json::Value {
+    serde_json::json!({
+        "name": "Moto G8 Power Lite Flasher",
+        "version": env!("CARGO_PKG_VERSION"),
+        "target": "Linux .deb",
+        "device": "Motorola Moto G8 Power Lite XT2055-2 / MT6765",
+        "write_operations_enabled": false
+    })
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![list_usb_devices, run_doctor, inspect_firmware, app_info])
+        .run(tauri::generate_context!())
+        .expect("erro ao executar Moto G8 Power Lite Flasher");
+}
