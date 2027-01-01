@@ -485,7 +485,7 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
             header_hex: report.header_hex,
             detected_format: report.detected_format,
             classification: report.classification,
-        artifact_kind: report.artifact_kind,
+            artifact_kind: report.artifact_kind,
             platform_markers: report.platform_markers,
             compatibility: report.compatibility,
         })
