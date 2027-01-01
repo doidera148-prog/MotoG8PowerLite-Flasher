@@ -512,6 +512,10 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
                 })
                 .collect(),
             compatibility: report.compatibility,
+            hwcode_verified: report.hwcode_verified,
+            device_compatibility_verified: report.device_compatibility_verified,
+            service_authorization_verified: report.service_authorization_verified,
+            artifact_executed: report.artifact_executed,
         })
     })
     .await
