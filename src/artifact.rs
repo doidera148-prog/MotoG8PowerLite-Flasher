@@ -210,7 +210,10 @@ mod tests {
     };
 
     fn assert_unverified(report: &ArtifactReport) {
-        assert_unverified(&report);
+        assert!(!report.hwcode_verified);
+        assert!(!report.device_compatibility_verified);
+        assert!(!report.service_authorization_verified);
+        assert!(!report.artifact_executed);
     }
 
     fn temp_file(contents: &[u8]) -> std::path::PathBuf {
