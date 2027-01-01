@@ -132,13 +132,54 @@ fn consume_fill(mut remaining: u64, pattern: [u8; 4], state: &mut u32) {
     }
 }
 
-fn consume_zeros(mut remaining: u64, state: &mut u32) {
-    let zeros = [0_u8; DISCARD_BUFFER_BYTES];
-    while remaining > 0 {
-        let count = remaining.min(zeros.len() as u64) as usize;
-        *state = crc32_update(*state, &zeros[..count]);
-        remaining -= count as u64;
+fn crc32_zero_byte(state: u32) -> u32 {
+    CRC32_TABLE[(state & 0xff) as usize] ^ (state >> 8)
+}
+
+fn gf2_matrix_times(matrix: &[u32; 32], mut vector: u32) -> u32 {
+    let mut sum = 0_u32;
+    let mut index = 0;
+    while vector != 0 {
+        if vector & 1 != 0 {
+            sum ^= matrix[index];
+        }
+        vector >>= 1;
+        index += 1;
     }
+    sum
+}
+
+fn gf2_matrix_square(matrix: &[u32; 32]) -> [u32; 32] {
+    let mut square = [0_u32; 32];
+    for (index, value) in square.iter_mut().enumerate() {
+        *value = gf2_matrix_times(matrix, matrix[index]);
+    }
+    square
+}
+
+/// Advance the unfinalized CRC state as if `byte_count` zero bytes were appended.
+/// This is logarithmic in the zero-run length and avoids scanning multi-GiB
+/// DONT_CARE ranges byte by byte.
+fn crc32_advance_zero_bytes(mut state: u32, mut byte_count: u64) -> u32 {
+    let mut operator = [0_u32; 32];
+    for (bit, value) in operator.iter_mut().enumerate() {
+        *value = crc32_zero_byte(1_u32 << bit);
+    }
+
+    while byte_count != 0 {
+        if byte_count & 1 != 0 {
+            state = gf2_matrix_times(&operator, state);
+        }
+        byte_count >>= 1;
+        if byte_count != 0 {
+            operator = gf2_matrix_square(&operator);
+        }
+    }
+    state
+}
+
+fn consume_zeros(remaining: u64, state: &mut u32) {
+    *state = crc32_advance_zero_bytes(*state, remaining);
 }
 
 fn discard_exact<R: Read>(reader: &mut R, mut remaining: u64) -> Result<(), SparseParseError> {
@@ -345,6 +386,29 @@ mod tests {
             bytes.extend_from_slice(payload);
         }
         bytes
+    }
+
+    #[test]
+    fn zero_run_matrix_matches_incremental_crc_for_small_lengths() {
+        for length in [0_usize, 1, 2, 3, 4, 31, 256, 4096, 65_537] {
+            let zeros = vec![0_u8; length];
+            let expected = super::crc32_update(!0_u32, &zeros);
+            let actual = super::crc32_advance_zero_bytes(!0_u32, length as u64);
+            assert_eq!(actual, expected, "zero run length {length}");
+        }
+    }
+
+    #[test]
+    fn zero_run_matrix_composes_for_multi_gib_ranges() {
+        let initial = 0x1234_5678_u32;
+        let first = 3_u64 * 1024 * 1024 * 1024;
+        let second = 5_u64 * 1024 * 1024 * 1024;
+        let combined = super::crc32_advance_zero_bytes(initial, first + second);
+        let sequential = super::crc32_advance_zero_bytes(
+            super::crc32_advance_zero_bytes(initial, first),
+            second,
+        );
+        assert_eq!(combined, sequential);
     }
 
     #[test]
