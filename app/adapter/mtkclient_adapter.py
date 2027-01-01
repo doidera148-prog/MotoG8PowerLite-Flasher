@@ -18,7 +18,7 @@ DEPENDENCIES = {
     "pycryptodomex": "Cryptodome",
     "colorama": "colorama",
     "pyserial": "serial",
-    "mfusepy": "mfuse",
+    "mfusepy": "mfusepy",
 }
 
 
@@ -39,7 +39,7 @@ def inspect_installation() -> dict[str, Any]:
     return {
         "schema_version": 1,
         "operation": "doctor",
-        "adapter_version": "0.2.0",
+        "adapter_version": "0.2.1",
         "expected_upstream_version": EXPECTED_VERSION,
         "installed_upstream_version": installed_version,
         "version_matches": installed_version == EXPECTED_VERSION,
@@ -60,7 +60,7 @@ def inspect_installation() -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only MTKClient installation diagnostics")
     parser.add_argument("operation", choices=("doctor",))
-    args = parser.parse_args(argv)
+    parser.parse_args(argv)
     result = inspect_installation()
     json.dump(result, sys.stdout, sort_keys=True)
     sys.stdout.write("\n")
