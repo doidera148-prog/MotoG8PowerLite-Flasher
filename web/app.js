@@ -36,6 +36,7 @@ function renderMediaTekUsbHistory() {
 function renderMediaTekUsb(report) {
   const devices = report.devices ?? [];
   const warnings = (report.warnings ?? []).map((warning) => `Aviso de enumeração: ${warning}`);
+  const hasDescriptorWarnings = devices.some((device) => (device.descriptor_warnings ?? []).length > 0);
   const stages = devices.reduce((counts, device) => {
     counts[device.stage] = (counts[device.stage] ?? 0) + 1;
     return counts;
@@ -89,7 +90,7 @@ function renderMediaTekUsb(report) {
     warningList.textContent = warnings.join(" · ");
     mediatekUsbResult.append(warningList);
   }
-  mediatekUsbResult.dataset.state = warnings.length ? "warning" : "success";
+  mediatekUsbResult.dataset.state = warnings.length || hasDescriptorWarnings ? "warning" : "success";
   mediatekUsbResult.prepend(document.createTextNode(summary + "\n"));
 }
 
