@@ -193,9 +193,7 @@ fn query_hw_code(port: &mut dyn SerialPort) -> Result<u16, std::io::Error> {
     Ok(hw_code)
 }
 
-fn query_hw_sw_version(
-    port: &mut dyn SerialPort,
-) -> Result<(u16, u16, u16), std::io::Error> {
+fn query_hw_sw_version(port: &mut dyn SerialPort) -> Result<(u16, u16, u16), std::io::Error> {
     port.write_all(&[CMD_GET_HW_SW_VER])?;
 
     let mut response = [0_u8; 9];
@@ -211,9 +209,7 @@ fn query_hw_sw_version(
     parse_hw_sw_version_response(&response)
 }
 
-fn parse_hw_sw_version_response(
-    response: &[u8; 9],
-) -> Result<(u16, u16, u16), std::io::Error> {
+fn parse_hw_sw_version_response(response: &[u8; 9]) -> Result<(u16, u16, u16), std::io::Error> {
     if response[0] != CMD_GET_HW_SW_VER {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
