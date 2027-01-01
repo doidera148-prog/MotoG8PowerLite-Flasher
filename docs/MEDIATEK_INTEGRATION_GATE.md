@@ -8,6 +8,16 @@ This document defines the evidence required before this application may move fro
 
 The maintainer's device-specific requirement is that XT2055-2 firmware recovery uses the official MediaTek BROM path, not ordinary Fastboot. Fastboot remains limited to read-only identity diagnostics. Motorola's public RSD/LMST troubleshooting material documents BROM and Preloader failure modes, but does not publish a complete XT2055-2 protocol contract. Evidence that an official tool has BROM support is not an integration specification for this model.
 
+## Static artifact inspector boundary
+
+The local artifact inspector is an offline triage aid only. It computes a bounded streaming SHA-256, records a short header, and searches for known text markers. Its output is not a Download Agent parser or validator.
+
+- `detected_format` identifies only a recognizable file header; it does not validate the complete container.
+- `platform_markers` are byte-string matches and may occur in unrelated data.
+- `structural_validation` is always `not_performed` in this implementation.
+- HWCODE verification, exact XT2055-2 compatibility, service authorization, and artifact execution remain false.
+- A filename extension, marker, digest, or apparent executable format must never promote an artifact to an approved DA.
+
 ## Evidence classes
 
 | Evidence | What it can establish | What it cannot establish |
