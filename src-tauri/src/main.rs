@@ -26,6 +26,8 @@ struct ArtifactMarkerOffsetSummary {
 struct ArtifactSummary {
     file_size: u64,
     sha256: String,
+    digest_scope: &'static str,
+    provenance_status: &'static str,
     header_hex: String,
     detected_format: &'static str,
     classification: &'static str,
@@ -499,6 +501,8 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
         Ok(ArtifactSummary {
             file_size: report.file_size,
             sha256: report.sha256,
+            digest_scope: report.digest_scope,
+            provenance_status: report.provenance_status,
             header_hex: report.header_hex,
             detected_format: report.detected_format,
             classification: report.classification,
