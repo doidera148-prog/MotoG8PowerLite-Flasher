@@ -10,6 +10,7 @@ pub mod da_container;
 pub mod firmware;
 pub mod flashfile;
 pub mod mediatek_usb;
+pub mod mediatek_preloader;
 pub mod preflight;
 pub mod scatter;
 pub mod sparse;
