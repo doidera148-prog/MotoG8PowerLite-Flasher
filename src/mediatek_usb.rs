@@ -30,6 +30,14 @@ pub enum MediaTekUsbSessionState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MediaTekUsbEndpoint {
+    pub address: u8,
+    pub attributes: u8,
+    pub max_packet_size: u16,
+    pub interval: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaTekUsbInterface {
     pub configuration: u8,
     pub interface_number: u8,
@@ -37,6 +45,7 @@ pub struct MediaTekUsbInterface {
     pub class_code: u8,
     pub subclass_code: u8,
     pub protocol_code: u8,
+    pub endpoints: Vec<MediaTekUsbEndpoint>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,6 +137,15 @@ fn discover_mediatek_usb_devices_with_context<T: UsbContext>(
                                 class_code: alternate.class_code(),
                                 subclass_code: alternate.sub_class_code(),
                                 protocol_code: alternate.protocol_code(),
+                                endpoints: alternate
+                                    .endpoint_descriptors()
+                                    .map(|endpoint| MediaTekUsbEndpoint {
+                                        address: endpoint.address(),
+                                        attributes: endpoint.attributes(),
+                                        max_packet_size: endpoint.max_packet_size(),
+                                        interval: endpoint.interval(),
+                                    })
+                                    .collect(),
                             })
                             .collect()
                     })
@@ -371,7 +389,8 @@ mod tests {
     use super::{
         build_observation, classify_observation_state, classify_stage,
         collect_configuration_interfaces, collect_readable_device_descriptors,
-        MediaTekUsbInterface, MediaTekUsbObservationState, MediaTekUsbSessionState,
+        MediaTekUsbEndpoint, MediaTekUsbInterface, MediaTekUsbObservationState,
+        MediaTekUsbSessionState,
         MediaTekUsbStage, UsbDeviceDescriptor,
     };
 
@@ -509,6 +528,12 @@ mod tests {
             class_code: 0xff,
             subclass_code: 0,
             protocol_code: 0,
+            endpoints: vec![MediaTekUsbEndpoint {
+                address: 0x81,
+                attributes: 2,
+                max_packet_size: 512,
+                interval: 0,
+            }],
         };
 
         let (interfaces, warnings) = collect_configuration_interfaces(vec![
