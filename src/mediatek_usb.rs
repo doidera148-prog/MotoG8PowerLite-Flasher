@@ -38,7 +38,8 @@ pub struct MediaTekUsbEndpoint {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaTekUsbInterface {
-    pub configuration: u8,
+    /// Zero-based index passed to rusb::Device::config_descriptor.
+    pub configuration_index: u8,
     pub interface_number: u8,
     pub alternate_setting: u8,
     pub class_code: u8,
@@ -130,7 +131,7 @@ fn discover_mediatek_usb_devices_with_context<T: UsbContext>(
                             .interfaces()
                             .flat_map(|interface| interface.descriptors())
                             .map(|alternate| MediaTekUsbInterface {
-                                configuration: configuration_index,
+                                configuration_index,
                                 interface_number: alternate.interface_number(),
                                 alternate_setting: alternate.setting_number(),
                                 class_code: alternate.class_code(),
@@ -430,7 +431,7 @@ mod tests {
     #[test]
     fn bulk_transport_candidate_requires_both_in_and_out_endpoints() {
         let interface = |endpoints| MediaTekUsbInterface {
-            configuration: 0,
+            configuration_index: 0,
             interface_number: 1,
             alternate_setting: 0,
             class_code: 0xff,
