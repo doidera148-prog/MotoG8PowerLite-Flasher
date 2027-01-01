@@ -238,6 +238,20 @@ fn build_observation(
     }
 }
 
+/// Return true only when an interface exposes both bulk directions.
+pub fn interface_has_bulk_in_out_pair(interface: &MediaTekUsbInterface) -> bool {
+    let has_bulk_in = interface
+        .endpoints
+        .iter()
+        .any(|endpoint| endpoint.attributes & 0x03 == 0x02 && endpoint.address & 0x80 != 0);
+    let has_bulk_out = interface
+        .endpoints
+        .iter()
+        .any(|endpoint| endpoint.attributes & 0x03 == 0x02 && endpoint.address & 0x80 == 0);
+
+    has_bulk_in && has_bulk_out
+}
+
 fn classify_stage(vendor_id: u16, product_id: u16) -> MediaTekUsbStage {
     if vendor_id != MEDIATEK_VENDOR_ID {
         MediaTekUsbStage::Ambiguous
@@ -389,10 +403,52 @@ mod tests {
     use super::{
         build_observation, classify_observation_state, classify_stage,
         collect_configuration_interfaces, collect_readable_device_descriptors,
-        MediaTekUsbEndpoint, MediaTekUsbInterface, MediaTekUsbObservationState,
+        interface_has_bulk_in_out_pair, MediaTekUsbEndpoint, MediaTekUsbInterface,
+        MediaTekUsbObservationState,
         MediaTekUsbSessionState,
         MediaTekUsbStage, UsbDeviceDescriptor,
     };
+
+    #[test]
+    fn bulk_transport_candidate_requires_both_in_and_out_endpoints() {
+        let interface = |endpoints| MediaTekUsbInterface {
+            configuration: 0,
+            interface_number: 1,
+            alternate_setting: 0,
+            class_code: 0xff,
+            subclass_code: 0,
+            protocol_code: 0,
+            endpoints,
+        };
+        let bulk_in = MediaTekUsbEndpoint {
+            address: 0x81,
+            attributes: 0x02,
+            max_packet_size: 512,
+            interval: 0,
+        };
+        let bulk_out = MediaTekUsbEndpoint {
+            address: 0x02,
+            attributes: 0x02,
+            max_packet_size: 512,
+            interval: 0,
+        };
+        let interrupt_in = MediaTekUsbEndpoint {
+            address: 0x83,
+            attributes: 0x03,
+            max_packet_size: 16,
+            interval: 1,
+        };
+
+        assert!(interface_has_bulk_in_out_pair(&interface(vec![
+            bulk_in.clone(),
+            bulk_out.clone(),
+        ])));
+        assert!(!interface_has_bulk_in_out_pair(&interface(vec![bulk_in.clone()])));
+        assert!(!interface_has_bulk_in_out_pair(&interface(vec![
+            bulk_in,
+            interrupt_in,
+        ])));
+    }
 
     #[test]
     fn observation_state_distinguishes_absence_from_inconclusive_enumeration() {
