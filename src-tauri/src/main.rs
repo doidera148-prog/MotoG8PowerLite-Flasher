@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::PathBuf;\nuse xt2055_diagnostics::artifact::inspect_artifact;
 use xt2055_diagnostics::firmware::{
     inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload,
     FirmwareInspectionError,
@@ -457,10 +457,33 @@ async fn inspect_preflight(path: String) -> Result<PreflightSummary, String> {
     .map_err(|_| "Falha interna durante o preflight.".to_owned())?
 }
 
+#[tauri::command]
+async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let artifact_path = PathBuf::from(path);
+        if !artifact_path.is_file() {
+            return Err("O caminho informado não é um arquivo regular.".to_owned());
+        }
+        let report = inspect_artifact(&artifact_path)
+            .map_err(|_| "Não foi possível ler o artefato selecionado.".to_owned())?;
+        Ok(ArtifactSummary {
+            file_size: report.file_size,
+            sha256: report.sha256,
+            header_hex: report.header_hex,
+            detected_format: report.detected_format,
+            classification: report.classification,
+            platform_markers: report.platform_markers,
+            compatibility: report.compatibility,
+        })
+    })
+    .await
+    .map_err(|_| "Falha interna durante a inspeção do artefato.".to_owned())?
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight])
+        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight, inspect_da_artifact])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
 }
