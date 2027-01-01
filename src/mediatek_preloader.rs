@@ -449,7 +449,7 @@ mod tests {
     use super::{
         classify_io_error, classify_probe_status, is_supported_preloader_serial_id,
         parse_hw_code_response, parse_hw_sw_version_response, PreloaderProbeStatus, ProbeError,
-        CMD_GET_HW_CODE, EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID, ProbeFailureCounts,
+        ProbeFailureCounts, CMD_GET_HW_CODE, EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
     };
 
     #[test]
