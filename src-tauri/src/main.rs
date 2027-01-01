@@ -373,6 +373,14 @@ fn classify_usb_sequence(timeline: &xt2055_diagnostics::mediatek_usb::MediaTekUs
         "no_brom_candidate_observed"
     } else if timeline.preloader_after_brom_ms.is_some() {
         "brom_candidate_then_preloader"
+    } else if timeline.events.iter().scan(false, |disconnected, event| {
+        let reappeared = *disconnected && event.connected.contains(&(0x0e8d, 0x0003));
+        if event.disconnected.contains(&(0x0e8d, 0x0003)) {
+            *disconnected = true;
+        }
+        Some(reappeared)
+    }).any(|reappeared| reappeared) {
+        "brom_disconnect_then_reappeared"
     } else if timeline.brom_disconnect_events > 0 {
         "brom_candidate_then_disconnect"
     } else {
