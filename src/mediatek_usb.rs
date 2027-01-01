@@ -436,10 +436,9 @@ mod tests {
     use super::{
         build_observation, classify_observation_state, classify_stage,
         collect_configuration_interfaces, collect_readable_device_descriptors,
-        discovery_has_descriptor_warnings,
-        interface_has_bulk_in_out_pair, is_preloader_after_brom, MediaTekUsbEndpoint,
-        MediaTekUsbInterface, MediaTekUsbObservationState, MediaTekUsbSessionState,
-        MediaTekUsbStage, UsbDeviceDescriptor,
+        discovery_has_descriptor_warnings, interface_has_bulk_in_out_pair, is_preloader_after_brom,
+        MediaTekUsbEndpoint, MediaTekUsbInterface, MediaTekUsbObservationState,
+        MediaTekUsbSessionState, MediaTekUsbStage, UsbDeviceDescriptor,
     };
 
     #[test]
@@ -547,12 +546,7 @@ mod tests {
 
         let clean_discovery = MediaTekUsbDiscovery {
             state: MediaTekUsbObservationState::DevicesObserved,
-            devices: vec![build_observation(
-                0x0e8d,
-                0x2000,
-                Vec::new(),
-                Vec::new(),
-            )],
+            devices: vec![build_observation(0x0e8d, 0x2000, Vec::new(), Vec::new())],
             warnings: Vec::new(),
         };
         assert!(!discovery_has_descriptor_warnings(&clean_discovery));
