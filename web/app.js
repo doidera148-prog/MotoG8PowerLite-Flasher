@@ -126,9 +126,9 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
     for (const event of report.events) {
       const item = document.createElement("li");
       const changes = [];
-      if (event.connected.length) changes.push(\`conectou: \${event.connected.join(", ")}\`);
-      if (event.disconnected.length) changes.push(\`desconectou: \${event.disconnected.join(", ")}\`);
-      item.textContent = \`+\${event.elapsed_ms} ms — \${changes.join(" · ") || "estado alterado"} · presentes: \${event.present.join(", ") || "nenhum"}\`;
+      if (event.connected.length) changes.push(`conectou: ${event.connected.join(", ")}`);
+      if (event.disconnected.length) changes.push(`desconectou: ${event.disconnected.join(", ")}`);
+      item.textContent = `+${event.elapsed_ms} ms — ${changes.join(" · ") || "estado alterado"} · presentes: ${event.present.join(", ") || "nenhum"}`;
       list.append(item);
     }
     if (report.events.length === 0) {
