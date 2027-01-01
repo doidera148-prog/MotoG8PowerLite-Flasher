@@ -7,7 +7,8 @@ use xt2055_diagnostics::firmware::{
 };
 use xt2055_diagnostics::sparse::SparseParseError;
 use xt2055_diagnostics::mediatek_usb::{
-    discover_mediatek_usb_devices, MediaTekUsbObservationState, MediaTekUsbStage,
+    discover_mediatek_usb_devices, MediaTekUsbObservationState, MediaTekUsbSessionState,
+    MediaTekUsbStage,
 };
 use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
 use xt2055_diagnostics::{
