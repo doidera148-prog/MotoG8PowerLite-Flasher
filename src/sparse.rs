@@ -390,7 +390,10 @@ mod tests {
         assert_eq!(report.crc32_chunks_validated, 1);
 
         let invalid = sparse(
-            &[(0xcac1, 1, payload), (0xcac4, 0, (checksum ^ 1).to_le_bytes().to_vec())],
+            &[
+                (0xcac1, 1, payload),
+                (0xcac4, 0, (checksum ^ 1).to_le_bytes().to_vec()),
+            ],
             1,
         );
         assert_eq!(
