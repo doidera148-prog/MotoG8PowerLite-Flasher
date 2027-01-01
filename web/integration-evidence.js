@@ -18,7 +18,7 @@ export const integrationEvidence = [
   {
     gate: "Procedência e integridade do DA",
     status: "Pendente",
-    detail: "Nenhum DA aprovado para esta variante, origem verificável e digest autorizado foram estabelecidos.",
+    detail: "Existe candidato público MT6765_moto_xt2055.bin com SHA-256 e estrutura DADA inspecionados; aprovação Motorola, compatibilidade exata XT2055-2 e autorização de uso/serviço não foram estabelecidas.",
     evidence_class: "artifact_provenance_gap",
     confidence: "not_established",
     references: ["docs/MEDIATEK_INTEGRATION_GATE.md"]
