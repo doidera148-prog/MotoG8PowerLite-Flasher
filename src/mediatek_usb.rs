@@ -119,7 +119,7 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
         observations.push(MediaTekUsbDevice {
             vendor_id: readable.descriptor.vendor_id,
             product_id: readable.descriptor.product_id,
-            stage: classify_stage(readable.descriptor.product_id),
+            stage: classify_stage(readable.descriptor.vendor_id, readable.descriptor.product_id),
             interfaces,
             descriptor_warnings,
         });
@@ -185,8 +185,10 @@ fn collect_configuration_interfaces(
     (interfaces, warnings)
 }
 
-fn classify_stage(product_id: u16) -> MediaTekUsbStage {
-    if product_id == MT65XX_BROM_PRODUCT_ID {
+fn classify_stage(vendor_id: u16, product_id: u16) -> MediaTekUsbStage {
+    if vendor_id != MEDIATEK_VENDOR_ID {
+        MediaTekUsbStage::Ambiguous
+    } else if product_id == MT65XX_BROM_PRODUCT_ID {
         MediaTekUsbStage::BootRomCandidate
     } else if product_id == MT65XX_PRELOADER_PRODUCT_ID {
         MediaTekUsbStage::PreloaderObserved
@@ -226,16 +228,24 @@ mod tests {
 
     #[test]
     fn community_reported_brom_pid_is_only_a_candidate_and_preloader_pid_is_classified() {
-        assert_eq!(classify_stage(0x0003), MediaTekUsbStage::BootRomCandidate);
-        assert_eq!(classify_stage(0x2000), MediaTekUsbStage::PreloaderObserved);
+        assert_eq!(
+            classify_stage(0x0e8d, 0x0003),
+            MediaTekUsbStage::BootRomCandidate
+        );
+        assert_eq!(
+            classify_stage(0x0e8d, 0x2000),
+            MediaTekUsbStage::PreloaderObserved
+        );
         // Unmapped MediaTek product IDs deliberately remain ambiguous.
-        assert_eq!(classify_stage(0x2001), MediaTekUsbStage::Ambiguous);
+        assert_eq!(classify_stage(0x0e8d, 0x2001), MediaTekUsbStage::Ambiguous);
+        // A matching PID from another vendor must never be called a BROM candidate.
+        assert_eq!(classify_stage(0x1234, 0x0003), MediaTekUsbStage::Ambiguous);
     }
 
     #[test]
     fn multiple_mediatek_devices_keep_independent_stage_classifications() {
         let product_ids = [0x0003, 0x2000, 0x2001, 0x0003];
-        let stages: Vec<_> = product_ids.into_iter().map(classify_stage).collect();
+        let stages: Vec<_> = product_ids.into_iter().map(|pid| classify_stage(0x0e8d, pid)).collect();
 
         assert_eq!(
             stages,
