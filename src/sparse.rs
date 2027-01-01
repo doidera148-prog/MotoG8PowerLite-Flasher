@@ -413,7 +413,10 @@ mod tests {
 
     #[test]
     fn crc32_matches_ieee_check_vector() {
-        assert_eq!(super::crc32_final(super::crc32_update(!0_u32, b"123456789")), 0xcbf4_3926);
+        assert_eq!(
+            super::crc32_final(super::crc32_update(!0_u32, b"123456789")),
+            0xcbf4_3926
+        );
     }
 
     #[test]
@@ -432,7 +435,10 @@ mod tests {
         super::consume_fill(4096, [1, 2, 3, 4], &mut crc_state);
         let checksum = super::crc32_final(crc_state);
         let image = sparse(
-            &[(0xcac2, 1, vec![1, 2, 3, 4]), (0xcac4, 0, checksum.to_le_bytes().to_vec())],
+            &[
+                (0xcac2, 1, vec![1, 2, 3, 4]),
+                (0xcac4, 0, checksum.to_le_bytes().to_vec()),
+            ],
             1,
         );
         let report = inspect_sparse(&mut Cursor::new(image)).expect("valid fill image");
