@@ -329,4 +329,47 @@ mod tests {
             })
         );
     }
+    #[test]
+    fn parses_xt2055_da_observed_layout_fixture() {
+        // Synthetic fixture pinning the metadata independently observed in
+        // MT6765_moto_xt2055.bin; the proprietary DA payload is not vendored.
+        let mut data = vec![0u8; 529_152];
+        let entry = 108usize;
+        data[entry..entry + 2].copy_from_slice(&[0xDA, 0xDA]);
+        data[entry + 2..entry + 4].copy_from_slice(&0x6765u16.to_le_bytes());
+        data[entry + 4..entry + 6].copy_from_slice(&0x8A00u16.to_le_bytes());
+        data[entry + 18..entry + 20].copy_from_slice(&3u16.to_le_bytes());
+
+        let sections = [
+            (14_188u32, 624u32, 0x5000_0000u32, 0u32),
+            (14_812, 216_984, 0x0020_0000, 216_728),
+            (231_796, 297_356, 0x4000_0000, 297_100),
+        ];
+        for (index, (file_offset, file_size, load_address, signature_size)) in
+            sections.into_iter().enumerate()
+        {
+            let record = entry + 20 + index * 20;
+            data[record..record + 4].copy_from_slice(&file_offset.to_le_bytes());
+            data[record + 4..record + 8].copy_from_slice(&file_size.to_le_bytes());
+            data[record + 8..record + 12].copy_from_slice(&load_address.to_le_bytes());
+            data[record + 12..record + 16].copy_from_slice(&signature_size.to_le_bytes());
+        }
+
+        let report = inspect_da_container_bytes(&data, &[0x0766, 0x6765])
+            .expect("observed XT2055 DA layout");
+        assert_eq!(report.file_size, 529_152);
+        assert_eq!(report.entries.len(), 1);
+        assert_eq!(report.entries[0].entry_offset, 108);
+        assert_eq!(report.entries[0].hw_code, 0x6765);
+        assert_eq!(report.entries[0].hw_sub_code, 0x8A00);
+        assert_eq!(report.entries[0].section_count, 3);
+        assert_eq!(report.entries[0].sections.len(), 3);
+        assert_eq!(report.entries[0].sections[0].file_size, 624);
+        assert_eq!(report.entries[0].sections[1].signature_size, 216_728);
+        assert_eq!(report.entries[0].sections[2].file_offset, 231_796);
+        assert_eq!(report.signature_validation, "not_performed");
+        assert_eq!(report.device_compatibility, "not_verified");
+        assert!(!report.artifact_executed);
+    }
+
 }
