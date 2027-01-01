@@ -70,7 +70,6 @@ fn read_u32(bytes: &[u8], offset: usize) -> u32 {
     ])
 }
 
-
 const fn make_crc32_table() -> [u32; 256] {
     let mut table = [0_u32; 256];
     let mut index = 0;
@@ -78,7 +77,11 @@ const fn make_crc32_table() -> [u32; 256] {
         let mut value = index as u32;
         let mut bit = 0;
         while bit < 8 {
-            value = if value & 1 != 0 { (value >> 1) ^ 0xedb8_8320 } else { value >> 1 };
+            value = if value & 1 != 0 {
+                (value >> 1) ^ 0xedb8_8320
+            } else {
+                value >> 1
+            };
             bit += 1;
         }
         table[index] = value;
@@ -101,7 +104,11 @@ fn crc32_final(state: u32) -> u32 {
     !state
 }
 
-fn consume_crc<R: Read>(reader: &mut R, mut remaining: u64, state: &mut u32) -> Result<(), SparseParseError> {
+fn consume_crc<R: Read>(
+    reader: &mut R,
+    mut remaining: u64,
+    state: &mut u32,
+) -> Result<(), SparseParseError> {
     let mut buffer = [0_u8; DISCARD_BUFFER_BYTES];
     while remaining > 0 {
         let count = usize::try_from(remaining.min(buffer.len() as u64))
@@ -207,7 +214,11 @@ pub fn inspect_sparse<R: Read>(reader: &mut R) -> Result<SparseImageReport, Spar
         crc32_chunks: 0,
         image_checksum: header_checksum,
         crc32_chunks_validated: 0,
-        image_checksum_status: if header_checksum == 0 { "not_provided" } else { "pending" },
+        image_checksum_status: if header_checksum == 0 {
+            "not_provided"
+        } else {
+            "pending"
+        },
     };
 
     let mut covered_blocks = 0_u64;
@@ -251,13 +262,20 @@ pub fn inspect_sparse<R: Read>(reader: &mut R) -> Result<SparseImageReport, Spar
             CHUNK_FILL => {
                 let mut pattern = [0_u8; 4];
                 read_exact(reader, &mut pattern)?;
-                consume_fill(u64::from(chunk_blocks) * u64::from(block_size), pattern, &mut crc_state);
+                consume_fill(
+                    u64::from(chunk_blocks) * u64::from(block_size),
+                    pattern,
+                    &mut crc_state,
+                );
                 report.fill_chunks += 1;
                 report.fill_blocks += u64::from(chunk_blocks);
                 covered_blocks += u64::from(chunk_blocks);
             }
             CHUNK_DONT_CARE => {
-                consume_zeros(u64::from(chunk_blocks) * u64::from(block_size), &mut crc_state);
+                consume_zeros(
+                    u64::from(chunk_blocks) * u64::from(block_size),
+                    &mut crc_state,
+                );
                 report.dont_care_chunks += 1;
                 report.dont_care_blocks += u64::from(chunk_blocks);
                 covered_blocks += u64::from(chunk_blocks);
@@ -270,7 +288,7 @@ pub fn inspect_sparse<R: Read>(reader: &mut R) -> Result<SparseImageReport, Spar
                 }
                 report.crc32_chunks += 1;
                 report.crc32_chunks_validated += 1;
-            },
+            }
             _ => return Err(SparseParseError::InvalidChunk),
         }
         if covered_blocks > u64::from(total_blocks) {
