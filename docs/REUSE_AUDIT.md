@@ -117,3 +117,37 @@ Implementation decision:
 
 Primary source:
 - AOSP Fastboot signature implementation: https://android.googlesource.com/platform/system/core/+/9449376/fastboot/fastboot.c (see `signature` command around lines 1149-1156 and signature handling around lines 717-725).
+
+
+## Additional repository reuse review — MediaTek Preloader / Motorola experiments
+
+Audit date: 2027-01-01
+
+### R0rt1z2/moto-experiments
+- Repository: https://github.com/R0rt1z2/moto-experiments
+- License: MIT.
+- Declared supported devices: Motorola G13/G23 (MT6768) and G24/G24 Power (MT6768). It does **not** declare XT2055-2 / MT6765 support.
+- Reusable research: its `src/device.py` locates the MediaTek Preloader serial interface by VID/PID `0E8D:2000`, performs the Preloader byte-echo handshake, and exposes read-only identification commands for HW code and HW/SW version. This is useful evidence for the Preloader path and a candidate reference for a narrowly scoped, read-only identification transport.
+- Not reusable for this project: `preloader-relay.py` has a mode that uploads and jumps to a DA/payload. The README says the relay uses an extracted custom DA from paid-tool traffic; its own description says the payload can execute arbitrary code. The repository's primary purpose includes reverse engineering paid-tool methods and unlocking/rooting/flashing. Do not import its relay, payloads, extracted DAs, or write/execute paths.
+- Device-fit conclusion: the Preloader handshake code is a protocol reference, not proof that its DA or complete service sequence works on XT2055-2. The repository's declared device support is MT6768, not MT6765.
+
+### bkerler/mtkclient
+- Repository: https://github.com/bkerler/mtkclient
+- License: GPL-3.0.
+- Its `mtkclient/Library/Port.py` provides an established USB/serial transport abstraction, device waiting, endpoint I/O and handshake handling. The project also has distinct Preloader and BROM communication layers.
+- Reuse decision: prefer adapting/reusing the existing transport concepts and protocol code under GPL-3.0 compliance rather than inventing a second transport. Perform a file-by-file review and preserve attribution/license notices if code is copied.
+- Exclude exploit, security-disable, SLA/DAA/SBC bypass, authentication circumvention, arbitrary memory access, DA upload/jump, and partition write/erase paths. The presence of MT6765 support does not prove support for the exact `blackjack_64` preloader/DA or an authorized recovery procedure.
+
+### Integration decision for XT2055-2
+1. Do not build a new MediaTek protocol stack from scratch.
+2. First reuse the existing project's current passive USB discovery and extend it with the proven Preloader transport/handshake pattern from the reviewed projects, limited initially to read-only hardware identification (for example, HW code and HW/SW version). Do not collect MEID/SOC-ID or other unique/security identifiers.
+3. Treat `0E8D:2000` as a Preloader transport candidate; treat a successful protocol response as stronger evidence than VID/PID alone. Do not label the session BROM merely because Preloader handshake succeeded.
+4. Keep BROM and Preloader as distinct protocol states. Reuse MTKClient's existing state/transport implementation where compatible instead of translating its entire codebase blindly.
+5. No DA upload, jump, auth bypass, partition write, erase, or format is included in this reuse step. Any future write path requires a documented authorization contract and exact XT2055-2 compatibility evidence.
+
+Reviewed source files:
+- https://github.com/R0rt1z2/moto-experiments/blob/main/src/device.py
+- https://github.com/R0rt1z2/moto-experiments/blob/main/src/commands.py
+- https://github.com/R0rt1z2/moto-experiments/blob/main/preloader-relay.py
+- https://github.com/bkerler/mtkclient/blob/main/mtkclient/Library/Port.py
+- https://github.com/bkerler/mtkclient/tree/main/mtkclient/Library/Connection
