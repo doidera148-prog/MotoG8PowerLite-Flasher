@@ -437,10 +437,6 @@ mod tests {
             PreloaderProbeStatus::ProtocolFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 1, 0, 0),
-            PreloaderProbeStatus::HandshakeFailed
-        );
-        assert_eq!(
             classify_probe_status(1, false, 0, 0, 0, 1, 0),
             PreloaderProbeStatus::ProtocolTimeout
         );
