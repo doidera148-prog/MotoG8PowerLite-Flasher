@@ -416,11 +416,11 @@ mod tests {
     #[test]
     fn probe_status_distinguishes_enumeration_outcomes() {
         assert_eq!(
-            classify_probe_status(0, false, 0, 0, 0),
+            classify_probe_status(0, false, 0, 0, 0, 0),
             PreloaderProbeStatus::NoCandidatePorts
         );
         assert_eq!(
-            classify_probe_status(1, false, 1, 0, 0),
+            classify_probe_status(1, false, 1, 0, 0, 0),
             PreloaderProbeStatus::PortOpenFailed
         );
         assert_eq!(
@@ -430,6 +430,10 @@ mod tests {
         assert_eq!(
             classify_probe_status(1, false, 0, 0, 0, 1),
             PreloaderProbeStatus::ProtocolFailed
+        );
+        assert_eq!(
+            classify_probe_status(1, false, 0, 1, 0, 0),
+            PreloaderProbeStatus::HandshakeFailed
         );
         assert_eq!(
             classify_probe_status(1, false, 0, 0, 1, 0),
