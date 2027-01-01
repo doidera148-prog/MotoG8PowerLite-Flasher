@@ -130,6 +130,8 @@ struct MediaTekUsbTimelineSummary {
     brom_observed_span_ms: Option<u64>,
     brom_disconnect_events: usize,
     preloader_after_brom_ms: Option<u64>,
+    sequence_classification: &'static str,
+    sequence_note: &'static str,
     events: Vec<MediaTekUsbTimelineEventSummary>,
 }
 
@@ -366,6 +368,32 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
 }
 
 
+fn classify_usb_sequence(timeline: &xt2055_diagnostics::mediatek_usb::MediaTekUsbTimeline) -> &'static str {
+    if timeline.brom_candidate_samples == 0 {
+        "no_brom_candidate_observed"
+    } else if timeline.preloader_after_brom_ms.is_some() {
+        "brom_candidate_then_preloader"
+    } else if timeline.brom_disconnect_events > 0 {
+        "brom_candidate_then_disconnect"
+    } else {
+        "brom_candidate_observed_no_transition"
+    }
+}
+
+fn usb_sequence_note(timeline: &xt2055_diagnostics::mediatek_usb::MediaTekUsbTimeline) -> &'static str {
+    if timeline.inconclusive_samples > 0 {
+        "Houve amostras inconclusivas; a sequência pode estar incompleta."
+    } else if timeline.brom_candidate_samples == 0 {
+        "0E8D:0003 não apareceu nas amostras. Uma janela curta pode ter sido perdida entre capturas."
+    } else if timeline.preloader_after_brom_ms.is_some() {
+        "Foi observado VID/PID candidato a BROM e depois Preloader; isso não confirma handshake nem sessão BROM."
+    } else if timeline.brom_disconnect_events > 0 {
+        "O VID/PID candidato a BROM desapareceu; nenhum Preloader posterior foi observado nesta janela."
+    } else {
+        "O VID/PID candidato a BROM apareceu, sem transição posterior classificável nesta janela."
+    }
+}
+
 #[tauri::command]
 async fn observe_mediatek_usb_window(window_ms: u64) -> Result<MediaTekUsbTimelineSummary, String> {
     if !(1_000..=15_000).contains(&window_ms) {
@@ -390,6 +418,8 @@ async fn observe_mediatek_usb_window(window_ms: u64) -> Result<MediaTekUsbTimeli
             brom_observed_span_ms: timeline.brom_observed_span_ms,
             brom_disconnect_events: timeline.brom_disconnect_events,
             preloader_after_brom_ms: timeline.preloader_after_brom_ms,
+            sequence_classification: classify_usb_sequence(&timeline),
+            sequence_note: usb_sequence_note(&timeline),
             events: timeline.events.into_iter().map(|event| {
                 MediaTekUsbTimelineEventSummary {
                     elapsed_ms: event.elapsed_ms,
