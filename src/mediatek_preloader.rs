@@ -11,7 +11,6 @@
 
 use serde::Serialize;
 use serialport::{SerialPort, SerialPortType};
-use std::io::{Read, Write};
 use std::time::{Duration, Instant};
 
 const MEDIATEK_VID: u16 = 0x0e8d;
@@ -291,8 +290,8 @@ mod tests {
     fn parses_hw_sw_version_response_little_endian() {
         let response = [0xfc, 0x34, 0x12, 0x78, 0x56, 0xbc, 0x9a, 0x00, 0x00];
         assert_eq!(
-            parse_hw_sw_version_response(&response),
-            Ok((0x1234, 0x5678, 0x9abc))
+            parse_hw_sw_version_response(&response).expect("valid version response"),
+            (0x1234, 0x5678, 0x9abc)
         );
     }
 
