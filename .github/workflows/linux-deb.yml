@@ -81,7 +81,38 @@ jobs:
           set -euo pipefail
           DEB="$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' -print -quit)"
           test -n "$DEB"
-          apt-get install -y "$DEB"
+          # dpkg handles local .deb paths, including filenames containing spaces.
+          dpkg -i "$DEB"
+          apt-get install -f -y
+          PACKAGE="$(dpkg-deb -f "$DEB" Package)"
+          APP_BIN="$(dpkg-query -L "$PACKAGE" | grep -E '^/usr/bin/[^/]+          set +e
+          dbus-run-session -- xvfb-run -a timeout --signal=TERM 12s \
+            /usr/bin/moto-g8-power-lite-flasher > /tmp/moto-flasher-smoke.log 2>&1
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -ne 124 ]; then
+            cat /tmp/moto-flasher-smoke.log
+            echo "GUI failed to remain open (exit=$STATUS)"
+            exit 1
+          fi
+          echo "GUI remained running for 12 seconds on Debian 13."
+
+      - name: Verify Debian package metadata
+        run: |
+          DEB="$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' -print -quit)"
+          test -n "$DEB"
+          dpkg-deb --info "$DEB"
+          dpkg-deb --contents "$DEB"
+
+      - name: Upload .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: moto-g8-power-lite-flasher-debian13-amd64
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+ | head -n1)"
+          test -n "$APP_BIN"
+          test -x "$APP_BIN"
           set +e
           dbus-run-session -- xvfb-run -a timeout --signal=TERM 12s \
             /usr/bin/moto-g8-power-lite-flasher > /tmp/moto-flasher-smoke.log 2>&1
