@@ -23,10 +23,10 @@
   "bundle": {
     "active": true,
     "targets": ["deb"],
-    "resources": ["../app/adapter/mtkclient_adapter.py"],
+    "resources": ["../app/adapter/mtkclient_adapter.py", "../runtime/"],
     "shortDescription": "Ferramenta de recuperação para Moto G8 Power Lite",
     "longDescription": "Diagnóstico USB e preparação de firmware para Motorola Moto G8 Power Lite XT2055-2.",
     "category": "Utility",
-    "linux": { "deb": { "depends": ["python3", "libusb-1.0-0"] } }
+    "linux": { "deb": { "depends": ["python3", "python3-venv", "libusb-1.0-0"] } }
   }
 }

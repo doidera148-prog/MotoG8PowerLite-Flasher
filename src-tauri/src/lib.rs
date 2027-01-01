@@ -53,15 +53,21 @@ fn list_usb_devices() -> Result<Vec<UsbDevice>, String> {
 
 #[tauri::command]
 fn run_doctor(app: tauri::AppHandle) -> Doctor {
-    let adapter = app
-        .path()
-        .resource_dir()
-        .ok()
-        .map(|dir| dir.join("mtkclient_adapter.py"))
-        .filter(|path| path.is_file())
-        .unwrap_or_else(|| Path::new("app/adapter/mtkclient_adapter.py").to_path_buf());
+    let resource_dir = app.path().resource_dir().ok();
+    let bundled_python = resource_dir.as_ref().map(|dir| dir.join("runtime/bin/python"));
+    let adapter = resource_dir.as_ref().map(|dir| dir.join("mtkclient_adapter.py"));
+    let bundled = bundled_python
+        .filter(|python| python.is_file())
+        .zip(adapter.filter(|path| path.is_file()));
 
-    match Command::new("python3").arg(adapter).arg("doctor").output() {
+    let result = if let Some((python, adapter)) = bundled {
+        Command::new(python).arg(adapter).arg("doctor").output()
+    } else {
+        let adapter = Path::new("app/adapter/mtkclient_adapter.py");
+        Command::new("python3").arg(adapter).arg("doctor").output()
+    };
+
+    match result {
         Ok(out) => Doctor {
             python_available: true,
             adapter_exit_code: out.status.code(),
@@ -77,20 +83,15 @@ fn inspect_firmware(path: String) -> Result<FirmwareInfo, String> {
     let p = Path::new(&path);
     if !p.is_file() { return Err("O caminho não aponta para um arquivo regular.".into()); }
     let metadata = fs::metadata(p).map_err(|e| e.to_string())?;
-
-    // Hash em streaming: mantém o consumo de memória constante mesmo para ROMs grandes.
     let mut file = fs::File::open(p).map_err(|e| e.to_string())?;
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 1024 * 1024];
     loop {
         let read = file.read(&mut buffer).map_err(|e| e.to_string())?;
-        if read == 0 {
-            break;
-        }
+        if read == 0 { break; }
         hasher.update(&buffer[..read]);
     }
     let hash = hex::encode(hasher.finalize());
-
     let extension = p.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
     let warning = if ["zip", "bin", "img", "xml", "txt"].contains(&extension.as_str()) {
         "Arquivo identificado pelo tipo. Ainda é necessário validar pacote, modelo, partições e origem antes de qualquer gravação.".to_string()

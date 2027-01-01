@@ -52,6 +52,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
 
+      - name: Cache Python package downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: linux-deb-pip-${{ runner.os }}-${{ hashFiles('vendor/mtkclient/pyproject.toml') }}
+          restore-keys: |
+            linux-deb-pip-${{ runner.os }}-
+
+      - name: Build isolated MTKClient runtime
+        run: |
+          python3 -m venv runtime
+          runtime/bin/python -m pip install --upgrade pip
+          runtime/bin/python -m pip install --no-deps ./vendor/mtkclient
+          runtime/bin/python -m pip install pyusb pycryptodome pycryptodomex colorama pyserial mfusepy
+          runtime/bin/python app/adapter/mtkclient_adapter.py doctor
+
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
 
