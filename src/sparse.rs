@@ -330,6 +330,11 @@ mod tests {
     }
 
     #[test]
+    fn crc32_matches_ieee_check_vector() {
+        assert_eq!(super::crc32_final(super::crc32_update(!0_u32, b"123456789")), 0xcbf4_3926);
+    }
+
+    #[test]
     fn parses_raw_and_dont_care_chunks_without_expanding() {
         let image = sparse(&[(0xcac1, 1, vec![0x5a; 4096]), (0xcac3, 2, Vec::new())], 3);
         let report = inspect_sparse(&mut Cursor::new(image)).expect("valid sparse image");
