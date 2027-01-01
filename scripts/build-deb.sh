@@ -62,12 +62,12 @@ DOC
 mkdir -p "$STAGE/DEBIAN"
 cat > "$STAGE/DEBIAN/control" <<CONTROL
 Package: $PACKAGE
-Version: 0.2.0
+Version: 2.1.4-1
 Section: utils
 Priority: optional
 Architecture: $ARCH
 Maintainer: Recovery cel
-Depends: python3 (>= 3.10), libusb-1.0-0, libgl1, libegl1, libdbus-1-3, libglib2.0-0t64, libfontconfig1, libfreetype6, libx11-6, libx11-xcb1, libxext6, libxrender1, libxi6, libsm6, libice6, libxcb-cursor0, libxcb-util1, libxcb-image0, libxcb-randr0, libxcb-render-util0, libxcb-xfixes0, libxcb-sync1, libxcb-shm0, libxcb-render0, libxcb-shape0, libxcb-icccm4, libxcb-keysyms1, libxcb-xinerama0, libxcb-xkb1, libxkbcommon-x11-0
+Depends: python3 (>= 3.10), libusb-1.0-0, libfuse2t64, libgl1, libegl1, libdbus-1-3, libglib2.0-0t64, libfontconfig1, libfreetype6, libx11-6, libx11-xcb1, libxext6, libxrender1, libxi6, libsm6, libice6, libxcb-cursor0, libxcb-util1, libxcb-image0, libxcb-randr0, libxcb-render-util0, libxcb-xfixes0, libxcb-sync1, libxcb-shm0, libxcb-render0, libxcb-shape0, libxcb-icccm4, libxcb-keysyms1, libxcb-xinerama0, libxcb-xkb1, libxkbcommon-x11-0
 Description: Moto G8 Power Lite Flasher using the original MTKClient GUI
  The original MTKClient Qt graphical interface and upstream Python backend,
  packaged for Debian Linux with its dependencies isolated under /opt.
