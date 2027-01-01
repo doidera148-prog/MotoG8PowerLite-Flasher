@@ -400,6 +400,20 @@ mod tests {
     }
 
     #[test]
+    fn validates_dont_care_crc_as_logical_zero_bytes() {
+        let mut state = !0_u32;
+        super::consume_zeros(4096, &mut state);
+        let checksum = super::crc32_final(state);
+        let image = sparse(
+            &[(0xcac3, 1, Vec::new()), (0xcac4, 0, checksum.to_le_bytes().to_vec())],
+            1,
+        );
+        let report = inspect_sparse(&mut Cursor::new(image)).expect("valid DONT_CARE CRC");
+        assert_eq!(report.dont_care_blocks, 1);
+        assert_eq!(report.crc32_chunks_validated, 1);
+    }
+
+    #[test]
     fn validates_nonzero_global_image_checksum() {
         let payload = vec![0x33; 4096];
         let mut state = !0_u32;
