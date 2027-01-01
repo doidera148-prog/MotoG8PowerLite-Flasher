@@ -40,6 +40,8 @@ pub enum PreloaderProbeStatus {
     Identified,
     PortOpenFailed,
     HandshakeFailed,
+    HandshakeRejected,
+    ProtocolTimeout,
     ProtocolFailed,
     MixedResults,
 }
@@ -51,6 +53,8 @@ pub struct PreloaderProbeReport {
     pub identified_devices: Vec<PreloaderIdentity>,
     pub port_open_failures: usize,
     pub handshake_failures: usize,
+    pub handshake_rejections: usize,
+    pub protocol_timeouts: usize,
     pub protocol_failures: usize,
     pub warnings: Vec<String>,
 }
@@ -70,6 +74,8 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
                 identified_devices: Vec::new(),
                 port_open_failures: 0,
                 handshake_failures: 0,
+                handshake_rejections: 0,
+                protocol_timeouts: 0,
                 protocol_failures: 0,
                 warnings: vec!["Não foi possível enumerar portas seriais USB.".to_owned()],
             };
@@ -92,6 +98,8 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
     let mut warnings = Vec::new();
     let mut port_open_failures = 0;
     let mut handshake_failures = 0;
+    let mut handshake_rejections = 0;
+    let mut protocol_timeouts = 0;
     let mut protocol_failures = 0;
 
     for candidate in candidates {
@@ -104,10 +112,24 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
                         .to_owned(),
                 );
             }
-            Err(ProbeError::Handshake) => {
+            Err(ProbeError::HandshakeTimeout) => {
                 handshake_failures += 1;
                 warnings.push(
                     "Uma porta Preloader candidata não respondeu ao handshake protocolar."
+                        .to_owned(),
+                );
+            }
+            Err(ProbeError::HandshakeRejected) => {
+                handshake_rejections += 1;
+                warnings.push(
+                    "A porta respondeu ao handshake, mas rejeitou a sequência de bytes esperada."
+                        .to_owned(),
+                );
+            }
+            Err(ProbeError::ProtocolTimeout) => {
+                protocol_timeouts += 1;
+                warnings.push(
+                    "O Preloader aceitou o handshake, mas não concluiu a resposta aos comandos de identificação dentro do prazo."
                         .to_owned(),
                 );
             }
@@ -125,7 +147,8 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         candidate_ports,
         !identified_devices.is_empty(),
         port_open_failures,
-        handshake_failures,
+        handshake_failures + handshake_rejections,
+        protocol_timeouts,
         protocol_failures,
     );
 
@@ -135,6 +158,8 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         identified_devices,
         port_open_failures,
         handshake_failures,
+        handshake_rejections,
+        protocol_timeouts,
         protocol_failures,
         warnings,
     }
@@ -145,6 +170,7 @@ fn classify_probe_status(
     has_identified_device: bool,
     port_open_failures: usize,
     handshake_failures: usize,
+    protocol_timeouts: usize,
     protocol_failures: usize,
 ) -> PreloaderProbeStatus {
     if candidate_ports == 0 {
@@ -153,6 +179,7 @@ fn classify_probe_status(
 
     let failure_kinds = usize::from(port_open_failures > 0)
         + usize::from(handshake_failures > 0)
+        + usize::from(protocol_timeouts > 0)
         + usize::from(protocol_failures > 0);
     if failure_kinds > 1 || (has_identified_device && failure_kinds > 0) {
         PreloaderProbeStatus::MixedResults
@@ -162,6 +189,8 @@ fn classify_probe_status(
         PreloaderProbeStatus::PortOpenFailed
     } else if handshake_failures > 0 {
         PreloaderProbeStatus::HandshakeFailed
+    } else if protocol_timeouts > 0 {
+        PreloaderProbeStatus::ProtocolTimeout
     } else {
         PreloaderProbeStatus::ProtocolFailed
     }
@@ -178,8 +207,18 @@ fn is_supported_preloader_serial_id(vendor_id: u16, product_id: u16) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ProbeError {
     Open,
-    Handshake,
+    HandshakeTimeout,
+    HandshakeRejected,
+    ProtocolTimeout,
     Protocol,
+}
+
+fn classify_io_error(error: std::io::Error, timeout: ProbeError, rejected: ProbeError) -> ProbeError {
+    match error.kind() {
+        std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => timeout,
+        std::io::ErrorKind::InvalidData => rejected,
+        _ => rejected,
+    }
 }
 
 fn probe_port(port_name: &str) -> Result<PreloaderIdentity, ProbeError> {
@@ -188,10 +227,16 @@ fn probe_port(port_name: &str) -> Result<PreloaderIdentity, ProbeError> {
         .open()
         .map_err(|_| ProbeError::Open)?;
 
-    perform_handshake(&mut *port).map_err(|_| ProbeError::Handshake)?;
-    let hw_code = query_hw_code(&mut *port).map_err(|_| ProbeError::Protocol)?;
+    perform_handshake(&mut *port).map_err(|error| {
+        classify_io_error(error, ProbeError::HandshakeTimeout, ProbeError::HandshakeRejected)
+    })?;
+    let hw_code = query_hw_code(&mut *port).map_err(|error| {
+        classify_io_error(error, ProbeError::ProtocolTimeout, ProbeError::Protocol)
+    })?;
     let (hw_sub_code, hw_version, sw_version) =
-        query_hw_sw_version(&mut *port).map_err(|_| ProbeError::Protocol)?;
+        query_hw_sw_version(&mut *port).map_err(|error| {
+            classify_io_error(error, ProbeError::ProtocolTimeout, ProbeError::Protocol)
+        })?;
 
     Ok(PreloaderIdentity {
         hw_code,
@@ -362,8 +407,9 @@ fn read_exact_with_deadline<R: std::io::Read + ?Sized>(
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_probe_status, is_supported_preloader_serial_id, parse_hw_code_response,
-        parse_hw_sw_version_response, PreloaderProbeStatus, CMD_GET_HW_CODE,
+        classify_io_error, classify_probe_status, is_supported_preloader_serial_id,
+        parse_hw_code_response, parse_hw_sw_version_response, PreloaderProbeStatus, ProbeError,
+        CMD_GET_HW_CODE,
         EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
     };
 
@@ -378,23 +424,43 @@ mod tests {
             PreloaderProbeStatus::PortOpenFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 1, 0),
+            classify_probe_status(1, false, 0, 1, 0, 0),
             PreloaderProbeStatus::HandshakeFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 1),
+            classify_probe_status(1, false, 0, 0, 0, 1),
             PreloaderProbeStatus::ProtocolFailed
         );
         assert_eq!(
-            classify_probe_status(1, true, 0, 0, 0),
+            classify_probe_status(1, false, 0, 0, 1, 0),
+            PreloaderProbeStatus::ProtocolTimeout
+        );
+        assert_eq!(
+            classify_io_error(
+                std::io::Error::from(std::io::ErrorKind::TimedOut),
+                ProbeError::HandshakeTimeout,
+                ProbeError::HandshakeRejected,
+            ),
+            ProbeError::HandshakeTimeout
+        );
+        assert_eq!(
+            classify_io_error(
+                std::io::Error::from(std::io::ErrorKind::InvalidData),
+                ProbeError::HandshakeTimeout,
+                ProbeError::HandshakeRejected,
+            ),
+            ProbeError::HandshakeRejected
+        );
+        assert_eq!(
+            classify_probe_status(1, true, 0, 0, 0, 0),
             PreloaderProbeStatus::Identified
         );
         assert_eq!(
-            classify_probe_status(2, true, 1, 0, 0),
+            classify_probe_status(2, true, 1, 0, 0, 0),
             PreloaderProbeStatus::MixedResults
         );
         assert_eq!(
-            classify_probe_status(2, false, 1, 1, 0),
+            classify_probe_status(2, false, 1, 1, 0, 0),
             PreloaderProbeStatus::MixedResults
         );
     }
