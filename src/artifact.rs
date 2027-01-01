@@ -35,6 +35,8 @@ pub struct ArtifactReport {
     pub platform_markers: Vec<&'static str>,
     pub marker_offsets: Vec<ArtifactMarkerOffset>,
     pub compatibility: &'static str,
+    /// Structural validation is deliberately not attempted by this static inspector.
+    pub structural_validation: &'static str,
     pub hwcode_verified: bool,
     pub device_compatibility_verified: bool,
     pub service_authorization_verified: bool,
@@ -194,6 +196,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         platform_markers: found,
         marker_offsets,
         compatibility: "Marcadores textuais são indícios, não validação estrutural. Não comprovam DA, HWCODE, autenticação ou compatibilidade XT2055-2.",
+        structural_validation: "not_performed",
         hwcode_verified: false,
         device_compatibility_verified: false,
         service_authorization_verified: false,
@@ -210,6 +213,7 @@ mod tests {
     };
 
     fn assert_unverified(report: &ArtifactReport) {
+        assert_eq!(report.structural_validation, "not_performed");
         assert!(!report.hwcode_verified);
         assert!(!report.device_compatibility_verified);
         assert!(!report.service_authorization_verified);
