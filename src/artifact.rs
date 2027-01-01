@@ -28,6 +28,10 @@ pub struct ArtifactMarkerOffset {
 pub struct ArtifactReport {
     pub file_size: u64,
     pub sha256: String,
+    /// The digest covers every byte read from the inspected file.
+    pub digest_scope: &'static str,
+    /// File provenance is not established by local static inspection.
+    pub provenance_status: &'static str,
     pub header_hex: String,
     pub detected_format: &'static str,
     pub classification: &'static str,
@@ -189,6 +193,8 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     Ok(ArtifactReport {
         file_size,
         sha256,
+        digest_scope: "entire_file",
+        provenance_status: "not_established",
         header_hex,
         detected_format,
         classification,
@@ -213,6 +219,8 @@ mod tests {
     };
 
     fn assert_unverified(report: &ArtifactReport) {
+        assert_eq!(report.digest_scope, "entire_file");
+        assert_eq!(report.provenance_status, "not_established");
         assert_eq!(report.structural_validation, "not_performed");
         assert!(!report.hwcode_verified);
         assert!(!report.device_compatibility_verified);
