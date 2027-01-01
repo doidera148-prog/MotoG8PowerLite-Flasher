@@ -329,6 +329,7 @@ mod tests {
             })
         );
     }
+
     #[test]
     fn parses_xt2055_da_observed_layout_fixture() {
         // Synthetic fixture pinning the metadata independently observed in
