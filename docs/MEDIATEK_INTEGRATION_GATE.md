@@ -165,3 +165,10 @@ Engineering consequence:
 ### USB descriptor export semantics
 
 The version 1 JSON export includes a `usb_observation_semantics` object. Its `DESCRIPTOR_ONLY` scope explicitly records that USB enumeration does not verify the handset model, start a protocol session, establish Motorola service authorization, or permit active transport. VID/PID and interface descriptors are bus observations only. These fields are fixed negative assertions about the implementation's current scope, not claims about the connected device's actual service state. Automated Node tests pin this object and its fail-closed values.
+
+
+## Atualização de evidência — DA público para a família XT2055
+
+O arquivo `MT6765_moto_xt2055.bin`, publicado em `lazaro-jesus/mtk-assets`, foi fornecido ao projeto e inspecionado offline. O SHA-256 observado é `ff49d868352ca50652f45283ce2e0943ea51adfd98873c3d9da32bb5d4244c68`. O container apresenta HWCODE DADA `0x6765`, subcode `0x8A00` e três seções estruturalmente dentro dos limites do arquivo.
+
+Essa evidência melhora o inventário de candidatos, mas **não satisfaz G1, G2, G3 ou G4**: a referência é para XT2055 em geral, não uma aprovação explícita para XT2055-2; não foi estabelecida aprovação Motorola, autorização de redistribuição/uso, validação criptográfica da assinatura, nem contrato de autenticação. O artefato não foi executado nem enviado ao telefone. A decisão global permanece **NOT APPROVED**, e o transporte ativo e operações de escrita continuam desabilitados.
