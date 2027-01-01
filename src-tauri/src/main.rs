@@ -33,6 +33,7 @@ struct ArtifactSummary {
     platform_markers: Vec<&'static str>,
     marker_offsets: Vec<ArtifactMarkerOffsetSummary>,
     compatibility: &'static str,
+    structural_validation: &'static str,
     hwcode_verified: bool,
     device_compatibility_verified: bool,
     service_authorization_verified: bool,
@@ -512,6 +513,7 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
                 })
                 .collect(),
             compatibility: report.compatibility,
+            structural_validation: report.structural_validation,
             hwcode_verified: report.hwcode_verified,
             device_compatibility_verified: report.device_compatibility_verified,
             service_authorization_verified: report.service_authorization_verified,
