@@ -625,10 +625,11 @@ pub fn verify_zip_payload(
 mod tests {
     use super::{
         find_ascii_case_insensitive_collisions, inspect_xt2055_sparse_entries, inspect_zip_package,
-        sha256_reader, validate_entry_name, validate_entry_sizes, verify_zip_payload,
-        FirmwareEntry, FirmwareInspectionError, MAX_ARCHIVE_BYTES, MAX_COMPRESSION_RATIO,
-        MAX_FLASHFILE_XML_BYTES,
+        resolve_archive_references, sha256_reader, validate_entry_name, validate_entry_sizes,
+        verify_zip_payload, FirmwareEntry, FirmwareInspectionError, MAX_ARCHIVE_BYTES,
+        MAX_COMPRESSION_RATIO, MAX_FLASHFILE_XML_BYTES,
     };
+    use std::collections::HashSet;
     use std::fs::{self, File};
     use std::io::{Cursor, Write};
     use std::path::PathBuf;
