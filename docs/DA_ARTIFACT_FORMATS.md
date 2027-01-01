@@ -151,6 +151,8 @@ Foi fornecido ao projeto o arquivo `MT6765_moto_xt2055.bin`, localizado no repos
 - Tamanho: 529.152 bytes
 - Cabeçalho textual: `MTK_DOWNLOAD_AGENT`
 - Identificação textual interna: `MTK_AllInOne_DA_v3.3001.2019/12/02.16:08_476168`
+- Correspondência de identidade: o identificador interno confirma que este é o candidato CM2MT2 listado como `MTK_AllInOne_DA_20191202.1608_476168.bin`; não é necessário inferir essa correspondência apenas pelo nome externo.
+- O arquivo `MTK_AllInOne_DA_20191202.7edc4db6.bin` continua sendo um artefato distinto ainda não obtido. Não há evidência de equivalência byte a byte entre as duas variantes.
 
 O parser DADA encontrou uma entrada no offset decimal 108 (`0x6c`):
 
