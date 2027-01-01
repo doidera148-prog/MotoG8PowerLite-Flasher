@@ -1,7 +1,7 @@
 //! Streaming, read-only parser for Android Sparse images.
 //!
-//! Payload bytes are discarded through a fixed-size buffer. No image is expanded,
-//! extracted, or written to disk. This validates structure, not image authenticity.
+//! Payload bytes are processed incrementally through fixed-size buffers for CRC validation. No image is expanded,
+//! extracted, or written to disk. CRC validation checks integrity, not image authenticity.
 
 use std::io::{self, Read};
 
