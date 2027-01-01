@@ -274,6 +274,38 @@ mod tests {
     }
 
     #[test]
+    fn empty_file_has_the_standard_sha256_and_no_markers() {
+        let path = temp_file(b"");
+        let report = inspect_artifact(&path).expect("inspect empty fixture");
+        fs::remove_file(path).expect("remove fixture");
+        assert_eq!(report.file_size, 0);
+        assert_eq!(
+            report.sha256,
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert!(report.platform_markers.is_empty());
+        assert!(report.marker_offsets.is_empty());
+        assert_eq!(report.detected_format, "Raw/unknown binary");
+    }
+
+    #[test]
+    fn records_independent_offsets_for_multiple_markers() {
+        let path = temp_file(b"MT6765--XFLASH");
+        let report = inspect_artifact(&path).expect("inspect multi-marker fixture");
+        fs::remove_file(path).expect("remove fixture");
+        assert!(report.platform_markers.contains(&"MT6765"));
+        assert!(report.platform_markers.contains(&"XFLASH"));
+        assert!(report
+            .marker_offsets
+            .iter()
+            .any(|entry| entry.marker == "MT6765" && entry.offset == 0));
+        assert!(report
+            .marker_offsets
+            .iter()
+            .any(|entry| entry.marker == "XFLASH" && entry.offset == 8));
+    }
+
+    #[test]
     fn rejects_files_above_the_inspection_limit() {
         let path = temp_file(&[]);
         let file = std::fs::OpenOptions::new()
