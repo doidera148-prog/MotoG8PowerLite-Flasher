@@ -383,7 +383,10 @@ mod tests {
         state = super::crc32_update(state, &payload);
         let checksum = super::crc32_final(state);
         let valid = sparse(
-            &[(0xcac1, 1, payload.clone()), (0xcac4, 0, checksum.to_le_bytes().to_vec())],
+            &[
+                (0xcac1, 1, payload.clone()),
+                (0xcac4, 0, checksum.to_le_bytes().to_vec()),
+            ],
             1,
         );
         let report = inspect_sparse(&mut Cursor::new(valid)).expect("valid RAW CRC");
@@ -408,7 +411,10 @@ mod tests {
         super::consume_zeros(4096, &mut state);
         let checksum = super::crc32_final(state);
         let image = sparse(
-            &[(0xcac3, 1, Vec::new()), (0xcac4, 0, checksum.to_le_bytes().to_vec())],
+            &[
+                (0xcac3, 1, Vec::new()),
+                (0xcac4, 0, checksum.to_le_bytes().to_vec()),
+            ],
             1,
         );
         let report = inspect_sparse(&mut Cursor::new(image)).expect("valid DONT_CARE CRC");
