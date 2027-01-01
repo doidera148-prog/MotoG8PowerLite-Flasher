@@ -228,7 +228,6 @@ fn classify_stage(vendor_id: u16, product_id: u16) -> MediaTekUsbStage {
     }
 }
 
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaTekUsbHotplugEvent {
     pub elapsed_ms: u64,
@@ -292,12 +291,14 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
                     .collect();
 
                 let sample_elapsed_ms = started.elapsed().as_millis() as u64;
-                let brom_present = discovery.devices.iter().any(|device| {
-                    device.stage == MediaTekUsbStage::BootRomCandidate
-                });
-                let preloader_present = discovery.devices.iter().any(|device| {
-                    device.stage == MediaTekUsbStage::PreloaderObserved
-                });
+                let brom_present = discovery
+                    .devices
+                    .iter()
+                    .any(|device| device.stage == MediaTekUsbStage::BootRomCandidate);
+                let preloader_present = discovery
+                    .devices
+                    .iter()
+                    .any(|device| device.stage == MediaTekUsbStage::PreloaderObserved);
                 if brom_present {
                     brom_candidate_samples += 1;
                     brom_first_seen_ms.get_or_insert(sample_elapsed_ms);
@@ -348,7 +349,9 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
         inconclusive_samples,
         brom_first_seen_ms,
         brom_last_seen_ms,
-        brom_observed_span_ms: brom_first_seen_ms.zip(brom_last_seen_ms).map(|(first, last)| last.saturating_sub(first)),
+        brom_observed_span_ms: brom_first_seen_ms
+            .zip(brom_last_seen_ms)
+            .map(|(first, last)| last.saturating_sub(first)),
         brom_disconnect_events,
         preloader_after_brom_ms,
         events,
