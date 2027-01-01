@@ -244,6 +244,11 @@ pub struct MediaTekUsbTimeline {
     pub brom_candidate_samples: usize,
     pub preloader_samples: usize,
     pub inconclusive_samples: usize,
+    pub brom_first_seen_ms: Option<u64>,
+    pub brom_last_seen_ms: Option<u64>,
+    pub brom_observed_span_ms: Option<u64>,
+    pub brom_disconnect_events: usize,
+    pub preloader_after_brom_ms: Option<u64>,
     pub events: Vec<MediaTekUsbHotplugEvent>,
 }
 
@@ -267,6 +272,10 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
     let mut brom_candidate_samples = 0;
     let mut preloader_samples = 0;
     let mut inconclusive_samples = 0;
+    let mut brom_first_seen_ms = None;
+    let mut brom_last_seen_ms = None;
+    let mut brom_disconnect_events = 0;
+    let mut preloader_after_brom_ms = None;
 
     while Instant::now() < deadline {
         match discover_mediatek_usb_devices_with_context(&context) {
@@ -282,22 +291,33 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
                     .map(|device| (device.vendor_id, device.product_id))
                     .collect();
 
-                if discovery.devices.iter().any(|device| {
+                let sample_elapsed_ms = started.elapsed().as_millis() as u64;
+                let brom_present = discovery.devices.iter().any(|device| {
                     device.stage == MediaTekUsbStage::BootRomCandidate
-                }) {
-                    brom_candidate_samples += 1;
-                }
-                if discovery.devices.iter().any(|device| {
+                });
+                let preloader_present = discovery.devices.iter().any(|device| {
                     device.stage == MediaTekUsbStage::PreloaderObserved
-                }) {
+                });
+                if brom_present {
+                    brom_candidate_samples += 1;
+                    brom_first_seen_ms.get_or_insert(sample_elapsed_ms);
+                    brom_last_seen_ms = Some(sample_elapsed_ms);
+                }
+                if preloader_present {
                     preloader_samples += 1;
+                    if preloader_after_brom_ms.is_none() && brom_first_seen_ms.is_some() {
+                        preloader_after_brom_ms = Some(sample_elapsed_ms);
+                    }
                 }
 
                 if current != previous {
                     let connected = current.difference(&previous).copied().collect();
-                    let disconnected = previous.difference(&current).copied().collect();
+                    let disconnected: Vec<_> = previous.difference(&current).copied().collect();
+                    if disconnected.contains(&(MEDIATEK_VENDOR_ID, MT65XX_BROM_PRODUCT_ID)) {
+                        brom_disconnect_events += 1;
+                    }
                     events.push(MediaTekUsbHotplugEvent {
-                        elapsed_ms: started.elapsed().as_millis() as u64,
+                        elapsed_ms: sample_elapsed_ms,
                         connected,
                         disconnected,
                         present: current.iter().copied().collect(),
@@ -323,6 +343,11 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
         brom_candidate_samples,
         preloader_samples,
         inconclusive_samples,
+        brom_first_seen_ms,
+        brom_last_seen_ms,
+        brom_observed_span_ms: brom_first_seen_ms.zip(brom_last_seen_ms).map(|(first, last)| last.saturating_sub(first)),
+        brom_disconnect_events,
+        preloader_after_brom_ms,
         events,
     })
 }
