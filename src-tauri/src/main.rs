@@ -352,7 +352,7 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
                     product_id: format!("{:04x}", device.product_id),
                     stage: match device.stage {
                         MediaTekUsbStage::BootRomCandidate => "boot_rom_candidate",
-                        MediaTekUsbStage::PreloaderObserved => "preloader_observed",
+                        MediaTekUsbStage::PreloaderObserved => "preloader_pid_matched",
                         MediaTekUsbStage::PreloaderCandidate => "preloader_candidate",
                         MediaTekUsbStage::Ambiguous => "ambiguous",
                     },
