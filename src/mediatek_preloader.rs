@@ -5,7 +5,8 @@
 //! mtkclient/Library/Port.py.
 //!
 //! This module intentionally implements only the Preloader handshake,
-//! GET_HW_CODE (0xFD), and GET_HW_SW_VER (0xFC). It does not query MEID/SOC-ID, upload or jump to a DA,
+//! GET_HW_CODE (0xFD), and GET_HW_SW_VER (0xFC). It does not query
+//! MEID/SOC-ID, upload or jump to a DA,
 //! access arbitrary memory, negotiate authentication, or write device storage.
 
 use serde::Serialize;
@@ -163,7 +164,7 @@ fn perform_handshake(port: &mut dyn SerialPort) -> std::io::Result<()> {
     Ok(())
 }
 
-fn query_hw_code(port: &mut dyn SerialPort) -> Result<PreloaderIdentity, std::io::Error> {
+fn query_hw_code(port: &mut dyn SerialPort) -> Result<u16, std::io::Error> {
     port.write_all(&[CMD_GET_HW_CODE])?;
 
     // The reference implementation consumes the command echo before the
@@ -202,6 +203,19 @@ fn query_hw_sw_version(
     let mut response = [0_u8; 9];
     read_exact_with_deadline(port, &mut response, Duration::from_millis(700))?;
 
+    if response[0] != CMD_GET_HW_SW_VER {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "Preloader HW/SW version command echo mismatch",
+        ));
+    }
+
+    parse_hw_sw_version_response(&response)
+}
+
+fn parse_hw_sw_version_response(
+    response: &[u8; 9],
+) -> Result<(u16, u16, u16), std::io::Error> {
     if response[0] != CMD_GET_HW_SW_VER {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
@@ -268,12 +282,29 @@ fn read_exact_with_deadline(
 
 #[cfg(test)]
 mod tests {
-    use super::{EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID};
+    use super::{
+        parse_hw_sw_version_response, EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
+    };
 
     #[test]
     fn target_preloader_usb_ids_are_scoped_to_mediatek() {
         assert_eq!(MEDIATEK_VID, 0x0e8d);
         assert_eq!(PRELOADER_PID, 0x2000);
+    }
+
+    #[test]
+    fn parses_hw_sw_version_response_little_endian() {
+        let response = [0xfc, 0x34, 0x12, 0x78, 0x56, 0xbc, 0x9a, 0x00, 0x00];
+        assert_eq!(
+            parse_hw_sw_version_response(&response),
+            Ok((0x1234, 0x5678, 0x9abc))
+        );
+    }
+
+    #[test]
+    fn rejects_nonzero_hw_sw_status() {
+        let response = [0xfc, 0, 0, 0, 0, 0, 0, 1, 0];
+        assert!(parse_hw_sw_version_response(&response).is_err());
     }
 
     #[test]
