@@ -422,10 +422,9 @@ mod tests {
     use super::{
         build_observation, classify_observation_state, classify_stage,
         collect_configuration_interfaces, collect_readable_device_descriptors,
-        is_preloader_after_brom,
-        interface_has_bulk_in_out_pair, MediaTekUsbEndpoint, MediaTekUsbInterface,
-        MediaTekUsbObservationState, MediaTekUsbSessionState, MediaTekUsbStage,
-        UsbDeviceDescriptor,
+        interface_has_bulk_in_out_pair, is_preloader_after_brom, MediaTekUsbEndpoint,
+        MediaTekUsbInterface, MediaTekUsbObservationState, MediaTekUsbSessionState,
+        MediaTekUsbStage, UsbDeviceDescriptor,
     };
 
     #[test]
