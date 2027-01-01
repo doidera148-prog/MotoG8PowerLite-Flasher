@@ -473,6 +473,7 @@ inspectArtifactButton.addEventListener("click", async () => {
       ["Tamanho", formatBytes(report.file_size)],
       ["Formato detectado", report.detected_format],
       ["Classificação", report.classification],
+      ["Tipo de artefato", report.artifact_kind],
       ["SHA-256", report.sha256],
       ["Cabeçalho (hex)", report.header_hex || "Arquivo vazio"],
       ["Marcadores de plataforma", report.platform_markers.length ? report.platform_markers.join(", ") : "Nenhum marcador reconhecido"],
