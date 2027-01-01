@@ -89,6 +89,15 @@ struct ScatterFileReferenceSummary {
 }
 
 #[derive(Serialize)]
+struct FlashfileReferenceSummary {
+    element: String,
+    operation: Option<String>,
+    partition: Option<String>,
+    file: Option<String>,
+    file_present: Option<bool>,
+}
+
+#[derive(Serialize)]
 struct FirmwareSummary {
     archive_size: u64,
     sha256: String,
@@ -102,6 +111,13 @@ struct FirmwareSummary {
     downloadable_images_present: usize,
     downloadable_images_missing: usize,
     scatter_file_references: Vec<ScatterFileReferenceSummary>,
+    flashfile_root: Option<String>,
+    flashfile_element_count: usize,
+    flashfile_operations: Vec<String>,
+    flashfile_partitions: Vec<String>,
+    flashfile_references: Vec<FlashfileReferenceSummary>,
+    flashfile_files_present: usize,
+    flashfile_files_missing: usize,
     authenticity: &'static str,
     write_operations_enabled: bool,
 }
@@ -306,6 +322,29 @@ async fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
 
         let report = inspect_zip_package(&firmware_path)
             .map_err(|_| "Não foi possível inspecionar o ZIP. Verifique se o arquivo é válido e legível.".to_owned())?;
+        let (flashfile_root, flashfile_element_count, flashfile_operations, flashfile_partitions,
+            flashfile_references, flashfile_files_present, flashfile_files_missing) =
+            match report.flashfile.as_ref() {
+                Some(flashfile) => {
+                    let available: std::collections::HashSet<&str> = report.entries.iter()
+                        .filter(|entry| !entry.is_directory)
+                        .map(|entry| entry.name.as_str()).collect();
+                    let references = flashfile.manifest.references.iter().map(|reference| {
+                        FlashfileReferenceSummary {
+                            element: reference.element.clone(),
+                            operation: reference.operation.clone(),
+                            partition: reference.partition.clone(),
+                            file: reference.file.clone(),
+                            file_present: reference.file.as_ref().map(|name| available.contains(name.as_str())),
+                        }
+                    }).collect();
+                    (flashfile.manifest.root_element.clone(), flashfile.manifest.element_count,
+                     flashfile.manifest.operations.clone(), flashfile.manifest.partitions.clone(),
+                     references, flashfile.present_files.len(), flashfile.missing_files.len())
+                }
+                None => (None, 0, Vec::new(), Vec::new(), Vec::new(), 0, 0),
+            };
+
         let (
             scatter_platform,
             scatter_project,
@@ -345,6 +384,13 @@ async fn inspect_firmware(path: String) -> Result<FirmwareSummary, String> {
             downloadable_images_present,
             downloadable_images_missing,
             scatter_file_references,
+            flashfile_root,
+            flashfile_element_count,
+            flashfile_operations,
+            flashfile_partitions,
+            flashfile_references,
+            flashfile_files_present,
+            flashfile_files_missing,
             authenticity: "Não verificada — inventário não autentica firmware",
             write_operations_enabled: false,
         })
