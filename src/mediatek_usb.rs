@@ -11,11 +11,15 @@ use std::time::{Duration, Instant};
 const MEDIATEK_VENDOR_ID: u16 = 0x0e8d;
 const MT65XX_BROM_PRODUCT_ID: u16 = 0x0003;
 const MT65XX_PRELOADER_PRODUCT_ID: u16 = 0x2000;
+// Additional MediaTek Preloader IDs recognized by MTKClient's public USB table.
+const MTKCLIENT_PRELOADER_PRODUCT_IDS: &[u16] =
+    &[0x2001, 0x201d, 0x20ff, 0x3000, 0x6000];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaTekUsbStage {
     BootRomCandidate,
     PreloaderObserved,
+    PreloaderCandidate,
     Ambiguous,
 }
 
@@ -223,6 +227,8 @@ fn classify_stage(vendor_id: u16, product_id: u16) -> MediaTekUsbStage {
         MediaTekUsbStage::BootRomCandidate
     } else if product_id == MT65XX_PRELOADER_PRODUCT_ID {
         MediaTekUsbStage::PreloaderObserved
+    } else if MTKCLIENT_PRELOADER_PRODUCT_IDS.contains(&product_id) {
+        MediaTekUsbStage::PreloaderCandidate
     } else {
         MediaTekUsbStage::Ambiguous
     }
@@ -295,10 +301,12 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
                     .devices
                     .iter()
                     .any(|device| device.stage == MediaTekUsbStage::BootRomCandidate);
-                let preloader_present = discovery
-                    .devices
-                    .iter()
-                    .any(|device| device.stage == MediaTekUsbStage::PreloaderObserved);
+                let preloader_present = discovery.devices.iter().any(|device| {
+                    matches!(
+                        device.stage,
+                        MediaTekUsbStage::PreloaderObserved | MediaTekUsbStage::PreloaderCandidate
+                    )
+                });
                 if brom_present {
                     brom_candidate_samples += 1;
                     brom_first_seen_ms.get_or_insert(sample_elapsed_ms);
@@ -398,6 +406,12 @@ mod tests {
             classify_stage(0x0e8d, 0x2000),
             MediaTekUsbStage::PreloaderObserved
         );
+        for pid in [0x2001, 0x201d, 0x20ff, 0x3000, 0x6000] {
+            assert_eq!(
+                classify_stage(0x0e8d, pid),
+                MediaTekUsbStage::PreloaderCandidate
+            );
+        }
         // Unmapped MediaTek product IDs deliberately remain ambiguous.
         assert_eq!(classify_stage(0x0e8d, 0x2001), MediaTekUsbStage::Ambiguous);
         // A matching PID from another vendor must never be called a BROM candidate.
@@ -417,7 +431,7 @@ mod tests {
             vec![
                 MediaTekUsbStage::BootRomCandidate,
                 MediaTekUsbStage::PreloaderObserved,
-                MediaTekUsbStage::Ambiguous,
+                MediaTekUsbStage::PreloaderCandidate,
                 MediaTekUsbStage::BootRomCandidate,
             ]
         );
@@ -432,7 +446,7 @@ mod tests {
         for (vendor_id, product_id, expected_stage) in [
             (0x0e8d, 0x0003, MediaTekUsbStage::BootRomCandidate),
             (0x0e8d, 0x2000, MediaTekUsbStage::PreloaderObserved),
-            (0x0e8d, 0x2001, MediaTekUsbStage::Ambiguous),
+            (0x0e8d, 0x2001, MediaTekUsbStage::PreloaderCandidate),
             // A matching PID from another vendor must not become a BROM candidate.
             (0x1234, 0x0003, MediaTekUsbStage::Ambiguous),
         ] {
