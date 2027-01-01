@@ -112,6 +112,9 @@ struct SparseEntrySummary {
     fill_blocks: Option<u64>,
     dont_care_chunks: Option<u32>,
     dont_care_blocks: Option<u64>,
+    crc32_chunks_validated: Option<u32>,
+    image_checksum: Option<u32>,
+    image_checksum_status: Option<&'static str>,
 }
 
 #[tauri::command]
@@ -361,6 +364,9 @@ async fn inspect_sparse_images(path: String) -> Result<Vec<SparseEntrySummary>, 
                 fill_blocks: report.as_ref().map(|item| item.fill_blocks),
                 dont_care_chunks: report.as_ref().map(|item| item.dont_care_chunks),
                 dont_care_blocks: report.as_ref().map(|item| item.dont_care_blocks),
+                crc32_chunks_validated: report.as_ref().map(|item| item.crc32_chunks_validated),
+                image_checksum: report.as_ref().map(|item| item.image_checksum),
+                image_checksum_status: report.as_ref().map(|item| item.image_checksum_status),
             }
         }).collect())
     })
