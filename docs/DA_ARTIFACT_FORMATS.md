@@ -139,3 +139,39 @@ O inspetor agora expõe `artifact_kind` separado da detecção de formato binár
 - `unknown_artifact`: nenhum dos critérios anteriores foi satisfeito.
 
 A prioridade é DA, Scatter, AUTH e Preloader, nessa ordem. O campo antigo `classification` continua descrevendo a classe geral do conteúdo; `artifact_kind` descreve o papel provável do artefato. Ambos são somente informativos. Nenhum resultado habilita transporte BROM, envio de DA ou gravação.
+
+
+## 8. DA público identificado para XT2055 — análise estática concluída
+
+Foi fornecido ao projeto o arquivo `MT6765_moto_xt2055.bin`, localizado no repositório público `lazaro-jesus/mtk-assets` em `da/MT6765_moto_xt2055.bin`:
+
+- Referência: https://github.com/lazaro-jesus/mtk-assets/blob/main/da/MT6765_moto_xt2055.bin
+- SHA-256 observado localmente: `ff49d868352ca50652f45283ce2e0943ea51adfd98873c3d9da32bb5d4244c68`
+- MD5 observado localmente: `c36881392aa19823ef8fda7da3ce01ae`
+- Tamanho: 529.152 bytes
+- Cabeçalho textual: `MTK_DOWNLOAD_AGENT`
+- Identificação textual interna: `MTK_AllInOne_DA_v3.3001.2019/12/02.16:08_476168`
+
+O parser DADA encontrou uma entrada no offset decimal 108 (`0x6c`):
+
+| Campo | Valor observado |
+| --- | --- |
+| HWCODE DADA | `0x6765` |
+| Subcode | `0x8A00` |
+| Quantidade de seções | 3 |
+| Seção 1 | offset 14.188; tamanho 624; load `0x50000000`; assinatura 0 |
+| Seção 2 | offset 14.812; tamanho 216.984; load `0x00200000`; assinatura 216.728 |
+| Seção 3 | offset 231.796; tamanho 297.356; load `0x40000000`; assinatura 297.100 |
+
+As três faixas de payload são contíguas e terminam exatamente no fim do arquivo; não há lacunas nem sobreposição entre elas. O teste `parses_xt2055_da_observed_layout_fixture` fixa esses metadados em uma fixture sintética, sem redistribuir o binário de terceiros.
+
+### Interpretação e limites
+
+- O nome e a localização no repositório associam o arquivo à família XT2055; não identificam explicitamente a variante XT2055-2.
+- O HWCODE DADA `0x6765` coincide com o mapeamento comunitário já documentado para o HWCODE físico `0x0766`; isso é compatibilidade de identificador, não validação do dispositivo.
+- A estrutura DADA e os limites das seções foram analisados offline. A assinatura criptográfica não foi verificada.
+- A proveniência do arquivo foi corroborada pelo hash publicado no repositório, mas licença/termos de redistribuição e aprovação Motorola não foram estabelecidos.
+- O DA não foi executado, enviado ao aparelho ou usado para iniciar sessão BROM.
+- Não há evidência que permita afirmar que este DA é o mesmo arquivo usado em qualquer log comercial de reparo XT2055-2.
+
+**Classificação atual:** candidato DA público para XT2055, estruturalmente inspecionado; compatibilidade XT2055-2, aprovação Motorola, autorização de serviço e aceitação pelo Secure Boot permanecem não verificadas.
