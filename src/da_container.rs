@@ -239,6 +239,41 @@ mod tests {
     }
 
     #[test]
+    fn rejects_data_without_dada_entry() {
+        assert_eq!(
+            inspect_da_container_bytes(b"not a MediaTek container", &[0x0766]),
+            Err(DaContainerError::NoContainerEntry)
+        );
+    }
+
+    #[test]
+    fn rejects_truncated_matching_entry_header() {
+        assert_eq!(
+            inspect_da_container_bytes(&[0xDA, 0xDA], &[0x0766]),
+            Err(DaContainerError::TruncatedEntryHeader { offset: 0 })
+        );
+    }
+
+    #[test]
+    fn rejects_truncated_section_table() {
+        let mut data = vec![0u8; 20];
+        data[0..2].copy_from_slice(&[0xDA, 0xDA]);
+        data[2..4].copy_from_slice(&0x0766u16.to_le_bytes());
+        data[18..20].copy_from_slice(&1u16.to_le_bytes());
+        assert_eq!(
+            inspect_da_container_bytes(&data, &[0x0766]),
+            Err(DaContainerError::TruncatedSectionTable { offset: 0 })
+        );
+    }
+
+    #[test]
+    fn accepts_mapped_mt6765_hardware_code() {
+        let data = fixture(0x6765, 40, b"synthetic-da-payload");
+        let report = inspect_da_container_bytes(&data, &[0x0766, 0x6765]).expect("parse");
+        assert_eq!(report.matched_hw_codes, vec![0x6765]);
+    }
+
+    #[test]
     fn rejects_empty_allowlist() {
         assert_eq!(
             inspect_da_container_bytes(&[], &[]),
