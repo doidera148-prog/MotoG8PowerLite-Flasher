@@ -16,14 +16,18 @@ Upstream source links:
 
 ## What is now integrated
 
-`src/mediatek_preloader.rs` implements:
-- USB serial candidate discovery for VID/PID `0E8D:2000`, plus the additional Preloader candidate PIDs listed by MTKClient (`2001`, `201D`, `20FF`, `3000`, `6000`).
-- Passive interface and endpoint descriptor inventory (endpoint address, transfer direction/type, attributes, maximum packet size, interval).
-- Per-interface detection of a possible bulk IN + bulk OUT pair. This is only a transport candidate heuristic; it does not claim an interface or send USB transfers.
+The implementation deliberately keeps two different discovery paths separate:
+
+- `src/mediatek_usb.rs` passively enumerates MediaTek VID/PID and USB interface/endpoint descriptors. It labels `0E8D:2000` as the exact Preloader PID known to the project, and `2001`, `201D`, `20FF`, `3000`, `6000` as generic MTKClient Preloader candidates. These additional IDs are not proof that a serial port exists or that the XT2055-2 uses them.
+- `src/mediatek_preloader.rs` opens a serial port and performs protocol I/O only when its USB metadata is exactly VID/PID `0E8D:2000`. The additional PIDs are intentionally excluded from serial probing: MTKClient's USB table associates `0E8D:6000` with interface index 2, and its other IDs may use raw USB interfaces rather than a serial endpoint. A future raw-USB path requires separate, documented device-specific evidence and approval.
+
+The strict `0E8D:2000` serial probe implements:
 - The Preloader synchronization bytes `A0 0A 50 05` and their expected complementary responses.
 - Read-only `GET_HW_CODE` (`0xFD`) and `GET_HW_SW_VER` (`0xFC`).
 - Bounded reads that tolerate short timeout gaps rather than assuming every serial read returns the requested length.
 - MT6765 HWCODE comparison against `0x0766`.
+
+A unit test pins the serial-probe allowlist: only `0E8D:2000` is eligible; BROM PID `0003`, the additional Preloader candidate PIDs, and matching PIDs from other vendors are rejected. These commands identify a Preloader serial endpoint; they do not identify or establish a BROM session.
 
 The Rust implementation is an adaptation of protocol behavior, not a wholesale copy of either upstream codebase. The existing project remains GPL-3.0-only. Any future direct code copy from MTKClient must preserve GPL-3.0 notices and be reviewed for license compatibility; code from moto-experiments retains its MIT attribution.
 
