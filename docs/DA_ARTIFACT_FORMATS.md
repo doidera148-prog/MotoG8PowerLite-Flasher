@@ -60,7 +60,7 @@ A página indica o item de download:
 
 O conteúdo está atrás de acesso comercial. Nenhum arquivo foi obtido desta coleção.
 
-#### 4. Segundo DA listado para XT2055
+### 4. Segundo DA listado para XT2055
 
 A mesma coleção ONFIX também lista um segundo candidato, mais antigo:
 
