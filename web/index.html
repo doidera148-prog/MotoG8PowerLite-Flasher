@@ -28,12 +28,13 @@
       <div id="device-state" class="empty-state" role="status">Aguardando verificação do dispositivo.</div>
       <p class="hint">ADB e Fastboot são consultados apenas para diagnóstico. Números de série não são exibidos.</p>
       <div class="sparse-heading">
-        <div><h3>Observação passiva MediaTek USB</h3><p class="hint">Lê somente VID, PID e descritores de interface; não abre o dispositivo, não reivindica interfaces e não envia pacotes USB. O PID 0E8D:2000 é identificado como Preloader pelo AOSP. O PID 0E8D:0003 é classificado provisoriamente como BROM com base em relatos comunitários específicos do XT2055-2/MT6765; isso não é atestado criptográfico. Outros IDs MediaTek ficam ambíguos. Cada clique produz apenas uma captura de enumeração: não cria nem confirma uma sessão BROM/Preloader, não executa handshake, não carrega DA, não autentica e não acessa memória.</p></div>
-        <button id="inspect-mediatek-usb" class="button secondary">Observar USB MediaTek</button>
+        <div><h3>Observação passiva MediaTek USB</h3><p class="hint">Lê somente VID, PID e descritores de interface; não abre o dispositivo, não reivindica interfaces e não envia pacotes USB. O PID 0E8D:2000 é identificado como Preloader pelo AOSP. O PID 0E8D:0003 é classificado provisoriamente como BROM com base em relatos comunitários específicos do XT2055-2/MT6765; isso não é atestado criptográfico. Outros IDs MediaTek ficam ambíguos. A captura única lê descritores. O monitor temporizado repete a enumeração por 12 segundos, com intervalo aproximado de 80 ms, para registrar conexões e desconexões rápidas. Nenhum deles abre o dispositivo, reivindica interfaces, lê serial, envia pacotes, cria sessão, executa handshake, carrega DA, autentica ou acessa memória.</p></div>
+        <div class="button-row"><button id="inspect-mediatek-usb" class="button secondary">Captura única</button><button id="watch-mediatek-usb" class="button secondary">Monitorar 12 segundos</button></div>
       </div>
       <div id="mediatek-usb-result" class="result empty-state" role="status">A observação USB MediaTek ainda não foi executada.</div>
+      <div id="mediatek-usb-timeline-result" class="result empty-state" role="status">O monitor temporizado ainda não foi executado. Inicie-o antes de conectar o telefone desligado.</div>
       <div class="sparse-heading">
-        <div><h3>Histórico desta sessão</h3><p class="hint">Registra somente o resultado resumido de cada verificação manual, limitado às últimas 10 capturas. Não consulta USB em segundo plano, não faz polling e não armazena histórico em disco.</p></div>
+        <div><h3>Histórico desta sessão</h3><p class="hint">Registra somente os resumos das capturas únicas, limitado às últimas 10. O monitor temporizado só funciona após clique explícito, termina em 12 segundos e não armazena histórico em disco.</p></div>
       </div>
       <div id="mediatek-usb-history" class="result empty-state" role="status">Nenhuma captura registrada nesta sessão.</div>
     </section>
