@@ -172,3 +172,17 @@ The version 1 JSON export includes a `usb_observation_semantics` object. Its `DE
 O arquivo `MT6765_moto_xt2055.bin`, publicado em `lazaro-jesus/mtk-assets`, foi fornecido ao projeto e inspecionado offline. O SHA-256 observado é `ff49d868352ca50652f45283ce2e0943ea51adfd98873c3d9da32bb5d4244c68`. O container apresenta HWCODE DADA `0x6765`, subcode `0x8A00` e três seções estruturalmente dentro dos limites do arquivo.
 
 Essa evidência melhora o inventário de candidatos, mas **não satisfaz G1, G2, G3 ou G4**: a referência é para XT2055 em geral, não uma aprovação explícita para XT2055-2; não foi estabelecida aprovação Motorola, autorização de redistribuição/uso, validação criptográfica da assinatura, nem contrato de autenticação. O artefato não foi executado nem enviado ao telefone. A decisão global permanece **NOT APPROVED**, e o transporte ativo e operações de escrita continuam desabilitados.
+
+
+## Evidência adicional — Preloader e build XT2055-2 correlacionados
+
+Uma publicação de serviço XT2055-2 relata o nome `preloader_blackjack_64.bin`, plataforma MT6765/HWCODE `0x0766`, product `blackjack_64` e build `QODS30.163-7-32`; o log descreve DA inicializado e leitura da tabela de partições. Outra publicação XT2055-2 identifica o mesmo build e Preloader. São evidências comunitárias de associação operacional, não documentação Motorola, hash do arquivo realmente carregado ou autorização para reproduzir o fluxo.
+
+Uma referência pública independente publica SHA-256 `57606664213ce6111829ee5ffbd9d521ad7a58fc6f260a7593779ac4fc796ad9` para um arquivo com esse nome. O ZIP de firmware investigado não está disponível no workspace atual, portanto a comparação byte a byte com o payload do firmware não foi realizada.
+
+Referências:
+- https://forum.gsmhosting.com/vbb/f970/post-here-all-successfully-repaired-phones-ultimate-multi-tool-3307413-print/index512.html
+- https://hostingunlock.com/threads/frp-moto-g8-power-lite-xt2055-2-cuenta-google-nueva-seguridad-unlockto.73729/
+- https://tria.ge/250923-s5rf6acn2v/static1
+
+**Consequência:** a correlação do Preloader com o build está mais forte, mas G2/G3/G4 permanecem não satisfeitos. Nenhum bypass, handshake, upload de DA ou escrita foi implementado; decisão **NOT APPROVED** inalterada.
