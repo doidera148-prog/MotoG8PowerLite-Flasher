@@ -8,6 +8,16 @@ This document defines the evidence required before this application may move fro
 
 The maintainer's device-specific requirement is that XT2055-2 firmware recovery uses the official MediaTek BROM path, not ordinary Fastboot. Fastboot remains limited to read-only identity diagnostics. Motorola's public RSD/LMST troubleshooting material documents BROM and Preloader failure modes, but does not publish a complete XT2055-2 protocol contract. Evidence that an official tool has BROM support is not an integration specification for this model.
 
+## Firmware manifest cross-reference boundary
+
+When a ZIP contains a unique recognized `flashfile.xml`, the application exposes its bounded metadata inventory alongside the Scatter inventory. Each recognized XML file reference is matched against non-directory ZIP entries using exact archive-name equality.
+
+- The report exposes the XML root, element count, declared operation labels, partition labels, and per-reference file availability.
+- An XML operation label such as `flash` or `erase` is descriptive untrusted metadata only. It is never converted into a host command or device operation.
+- A present file reference proves only that an entry with the exact name exists in the ZIP central directory; it does not prove payload integrity, signature validity, correct partition mapping, device compatibility, or authorization.
+- Missing references are reported as package inconsistencies. Shared references and repeated declarations remain inventory observations, not automatic permission to write.
+- ZIP CRC verification remains a separate explicit pass. CRC-32 detects accidental corruption; it is not cryptographic authenticity.
+
 ## Static artifact inspector boundary
 
 The local artifact inspector is an offline triage aid only. It computes a bounded streaming SHA-256, records a short header, and searches for known text markers. Its output is not a Download Agent parser or validator.
