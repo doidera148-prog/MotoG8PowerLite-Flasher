@@ -9,8 +9,8 @@ use xt2055_diagnostics::firmware::{
 };
 use xt2055_diagnostics::sparse::SparseParseError;
 use xt2055_diagnostics::mediatek_usb::{
-    discover_mediatek_usb_devices, MediaTekUsbObservationState, MediaTekUsbSessionState,
-    MediaTekUsbStage,
+    discover_mediatek_usb_devices, observe_mediatek_usb_window, MediaTekUsbObservationState,
+    MediaTekUsbSessionState, MediaTekUsbStage,
 };
 use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
 use xt2055_diagnostics::{
@@ -107,6 +107,25 @@ struct MediaTekUsbDiscoverySummary {
     state: &'static str,
     devices: Vec<MediaTekUsbDeviceSummary>,
     warnings: Vec<String>,
+}
+
+
+#[derive(Serialize)]
+struct MediaTekUsbTimelineEventSummary {
+    elapsed_ms: u64,
+    connected: Vec<String>,
+    disconnected: Vec<String>,
+    present: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct MediaTekUsbTimelineSummary {
+    elapsed_ms: u64,
+    samples: usize,
+    brom_candidate_samples: usize,
+    preloader_samples: usize,
+    inconclusive_samples: usize,
+    events: Vec<MediaTekUsbTimelineEventSummary>,
 }
 
 #[derive(Serialize)]
@@ -339,6 +358,40 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
     })
     .await
     .map_err(|_| "Falha interna durante a enumeração USB MediaTek.".to_owned())?
+}
+
+
+#[tauri::command]
+async fn observe_mediatek_usb_window(window_ms: u64) -> Result<MediaTekUsbTimelineSummary, String> {
+    if !(1_000..=15_000).contains(&window_ms) {
+        return Err("A janela de observação deve ficar entre 1.000 e 15.000 ms.".to_owned());
+    }
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let timeline = observe_mediatek_usb_window(std::time::Duration::from_millis(window_ms))?;
+        let format_ids = |ids: Vec<(u16, u16)>| {
+            ids.into_iter()
+                .map(|(vendor, product)| format!("{vendor:04X}:{product:04X}"))
+                .collect()
+        };
+        Ok(MediaTekUsbTimelineSummary {
+            elapsed_ms: timeline.elapsed_ms,
+            samples: timeline.samples,
+            brom_candidate_samples: timeline.brom_candidate_samples,
+            preloader_samples: timeline.preloader_samples,
+            inconclusive_samples: timeline.inconclusive_samples,
+            events: timeline.events.into_iter().map(|event| {
+                MediaTekUsbTimelineEventSummary {
+                    elapsed_ms: event.elapsed_ms,
+                    connected: format_ids(event.connected),
+                    disconnected: format_ids(event.disconnected),
+                    present: format_ids(event.present),
+                }
+            }).collect(),
+        })
+    })
+    .await
+    .map_err(|_| "Falha interna durante a observação USB temporizada.".to_owned())?
 }
 
 #[tauri::command]
@@ -651,7 +704,7 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight, inspect_da_artifact, inspect_da_container])
+        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, observe_mediatek_usb_window, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight, inspect_da_artifact, inspect_da_container])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
 }
