@@ -1,6 +1,17 @@
 name: Desktop shell
 
 on:
+  push:
+    branches: [feature/tauri-graphical-shell]
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "web/**"
+      - "package.json"
+      - "vite.config.js"
+      - ".github/workflows/desktop.yml"
   pull_request:
     branches: [main, feature/read-only-scatter-inventory]
     paths:
@@ -18,7 +29,6 @@ permissions:
   contents: read
 
 jobs:
-
   windows-desktop-check:
     runs-on: windows-latest
     steps:
@@ -45,7 +55,7 @@ jobs:
       - name: Check Tauri backend
         run: cargo check --manifest-path src-tauri/Cargo.toml
 
-  linux-desktop-check:
+  linux-desktop-build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -61,8 +71,10 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev \
             libssl-dev \
+            libwebkit2gtk-4.1-dev \
             libxdo-dev \
-            libwebkit2gtk-4.1-dev
+            patchelf \
+            wget
 
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
@@ -81,5 +93,16 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      - name: Check Tauri backend
-        run: cargo check --manifest-path src-tauri/Cargo.toml
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build Debian package
+        run: cargo tauri build --bundles deb --config src-tauri/tauri.conf.json
+
+      - name: Upload Debian installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: moto-g8-power-lite-flasher-debian-amd64
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+          retention-days: 14
