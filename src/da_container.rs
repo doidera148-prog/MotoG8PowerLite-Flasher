@@ -121,15 +121,29 @@ pub fn inspect_da_container_bytes(
             let file_size = read_u32_le(data, record + 4);
             let load_address = read_u32_le(data, record + 8);
             let signature_size = read_u32_le(data, record + 12);
-            let payload_start = usize::try_from(file_offset)
-                .map_err(|_| DaContainerError::InvalidSection { entry_offset: offset, section_index })?;
-            let payload_len = usize::try_from(file_size)
-                .map_err(|_| DaContainerError::InvalidSection { entry_offset: offset, section_index })?;
-            let payload_end = payload_start.checked_add(payload_len)
-                .ok_or(DaContainerError::InvalidSection { entry_offset: offset, section_index })?;
+            let payload_start =
+                usize::try_from(file_offset).map_err(|_| DaContainerError::InvalidSection {
+                    entry_offset: offset,
+                    section_index,
+                })?;
+            let payload_len =
+                usize::try_from(file_size).map_err(|_| DaContainerError::InvalidSection {
+                    entry_offset: offset,
+                    section_index,
+                })?;
+            let payload_end =
+                payload_start
+                    .checked_add(payload_len)
+                    .ok_or(DaContainerError::InvalidSection {
+                        entry_offset: offset,
+                        section_index,
+                    })?;
 
             if file_size == 0 || payload_end > data.len() || signature_size > file_size {
-                return Err(DaContainerError::InvalidSection { entry_offset: offset, section_index });
+                return Err(DaContainerError::InvalidSection {
+                    entry_offset: offset,
+                    section_index,
+                });
             }
             sections.push(DaSectionMetadata {
                 file_offset,
