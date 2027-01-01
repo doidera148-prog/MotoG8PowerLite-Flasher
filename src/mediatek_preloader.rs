@@ -459,23 +459,58 @@ mod tests {
             PreloaderProbeStatus::NoCandidatePorts
         );
         assert_eq!(
-            classify_probe_status(1, false, &ProbeFailureCounts { port_open: 1, ..Default::default() }),
+            classify_probe_status(
+                1,
+                false,
+                &ProbeFailureCounts {
+                    port_open: 1,
+                    ..Default::default()
+                }
+            ),
             PreloaderProbeStatus::PortOpenFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, &ProbeFailureCounts { handshake_timeout: 1, ..Default::default() }),
+            classify_probe_status(
+                1,
+                false,
+                &ProbeFailureCounts {
+                    handshake_timeout: 1,
+                    ..Default::default()
+                }
+            ),
             PreloaderProbeStatus::HandshakeFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, &ProbeFailureCounts { protocol: 1, ..Default::default() }),
+            classify_probe_status(
+                1,
+                false,
+                &ProbeFailureCounts {
+                    protocol: 1,
+                    ..Default::default()
+                }
+            ),
             PreloaderProbeStatus::ProtocolFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, &ProbeFailureCounts { protocol_timeout: 1, ..Default::default() }),
+            classify_probe_status(
+                1,
+                false,
+                &ProbeFailureCounts {
+                    protocol_timeout: 1,
+                    ..Default::default()
+                }
+            ),
             PreloaderProbeStatus::ProtocolTimeout
         );
         assert_eq!(
-            classify_probe_status(1, false, &ProbeFailureCounts { handshake_rejected: 1, ..Default::default() }),
+            classify_probe_status(
+                1,
+                false,
+                &ProbeFailureCounts {
+                    handshake_rejected: 1,
+                    ..Default::default()
+                }
+            ),
             PreloaderProbeStatus::HandshakeRejected
         );
         assert_eq!(
@@ -503,7 +538,14 @@ mod tests {
             ProbeError::Io
         );
         assert_eq!(
-            classify_probe_status(1, false, &ProbeFailureCounts { io: 1, ..Default::default() }),
+            classify_probe_status(
+                1,
+                false,
+                &ProbeFailureCounts {
+                    io: 1,
+                    ..Default::default()
+                }
+            ),
             PreloaderProbeStatus::IoFailed
         );
         assert_eq!(
@@ -511,11 +553,26 @@ mod tests {
             PreloaderProbeStatus::Identified
         );
         assert_eq!(
-            classify_probe_status(2, true, &ProbeFailureCounts { port_open: 1, ..Default::default() }),
+            classify_probe_status(
+                2,
+                true,
+                &ProbeFailureCounts {
+                    port_open: 1,
+                    ..Default::default()
+                }
+            ),
             PreloaderProbeStatus::MixedResults
         );
         assert_eq!(
-            classify_probe_status(2, false, &ProbeFailureCounts { port_open: 1, handshake_timeout: 1, ..Default::default() }),
+            classify_probe_status(
+                2,
+                false,
+                &ProbeFailureCounts {
+                    port_open: 1,
+                    handshake_timeout: 1,
+                    ..Default::default()
+                }
+            ),
             PreloaderProbeStatus::MixedResults
         );
     }
