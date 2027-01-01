@@ -640,7 +640,7 @@ mod tests {
     #[test]
     fn partial_configuration_failure_preserves_other_interfaces_and_warning() {
         let interface = MediaTekUsbInterface {
-            configuration: 0,
+            configuration_index: 0,
             interface_number: 1,
             alternate_setting: 0,
             class_code: 0xff,
