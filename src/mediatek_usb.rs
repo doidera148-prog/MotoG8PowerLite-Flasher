@@ -12,8 +12,7 @@ const MEDIATEK_VENDOR_ID: u16 = 0x0e8d;
 const MT65XX_BROM_PRODUCT_ID: u16 = 0x0003;
 const MT65XX_PRELOADER_PRODUCT_ID: u16 = 0x2000;
 // Additional MediaTek Preloader IDs recognized by MTKClient's public USB table.
-const MTKCLIENT_PRELOADER_PRODUCT_IDS: &[u16] =
-    &[0x2001, 0x201d, 0x20ff, 0x3000, 0x6000];
+const MTKCLIENT_PRELOADER_PRODUCT_IDS: &[u16] = &[0x2001, 0x201d, 0x20ff, 0x3000, 0x6000];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaTekUsbStage {
@@ -404,9 +403,8 @@ mod tests {
         build_observation, classify_observation_state, classify_stage,
         collect_configuration_interfaces, collect_readable_device_descriptors,
         interface_has_bulk_in_out_pair, MediaTekUsbEndpoint, MediaTekUsbInterface,
-        MediaTekUsbObservationState,
-        MediaTekUsbSessionState,
-        MediaTekUsbStage, UsbDeviceDescriptor,
+        MediaTekUsbObservationState, MediaTekUsbSessionState, MediaTekUsbStage,
+        UsbDeviceDescriptor,
     };
 
     #[test]
@@ -443,7 +441,9 @@ mod tests {
             bulk_in.clone(),
             bulk_out.clone(),
         ])));
-        assert!(!interface_has_bulk_in_out_pair(&interface(vec![bulk_in.clone()])));
+        assert!(!interface_has_bulk_in_out_pair(&interface(vec![
+            bulk_in.clone()
+        ])));
         assert!(!interface_has_bulk_in_out_pair(&interface(vec![
             bulk_in,
             interrupt_in,
