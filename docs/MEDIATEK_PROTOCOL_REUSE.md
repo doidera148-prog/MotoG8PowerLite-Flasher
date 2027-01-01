@@ -82,3 +82,8 @@ A CI pass validates compilation, unit tests, Clippy, and packaging; it does not 
 4. the returned HWCODE and version fields, compared with the expected MT6765 HWCODE `0x0766`.
 
 If the phone appears only as raw USB BROM (`0E8D:0003`), the present serial Preloader probe is not applicable. That result should be recorded as a separate transport requirement, not “fixed” by broadening the serial PID allowlist or assuming a Preloader-to-BROM transition.
+
+
+## USB endpoint descriptor semantics
+
+The passive inventory stores libusb's decoded endpoint transfer type as `transfer_type`; it does not retain the raw USB bmAttributes byte. The bulk-pair predicate therefore checks the decoded Bulk type, endpoint number nonzero, endpoint-address reserved bits clear, and opposite IN/OUT directions. It must not claim to validate reserved bits in bmAttributes because those bits are not exposed by the current model. A matching pair remains only a transport candidate, not proof of a compatible BROM protocol.
