@@ -413,7 +413,7 @@ mod tests {
             );
         }
         // Unmapped MediaTek product IDs deliberately remain ambiguous.
-        assert_eq!(classify_stage(0x0e8d, 0x2001), MediaTekUsbStage::Ambiguous);
+        assert_eq!(classify_stage(0x0e8d, 0x2002), MediaTekUsbStage::Ambiguous);
         // A matching PID from another vendor must never be called a BROM candidate.
         assert_eq!(classify_stage(0x1234, 0x0003), MediaTekUsbStage::Ambiguous);
     }
