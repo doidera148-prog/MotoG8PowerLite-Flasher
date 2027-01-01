@@ -67,9 +67,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             "  DONT_CARE: {} chunks, {} blocks",
             report.dont_care_chunks, report.dont_care_blocks
         );
-        println!("  CRC32 chunks: {}", report.crc32_chunks);
-        println!("  Header checksum field: {:#010x}", report.header_checksum);
-        println!("  Sparse checksum validation: not performed");
+        println!(
+            "  CRC32 chunks validated: {}/{}",
+            report.crc32_chunks_validated, report.crc32_chunks
+        );
+        println!("  image_checksum field: {:#010x}", report.image_checksum);
+        let checksum_status = match report.image_checksum_status {
+            "valid" => "validado",
+            "not_provided" => "não fornecido (zero)",
+            _ => "não verificado",
+        };
+        println!("  Global image checksum: {checksum_status}");
         println!("  Structural assessment: OK");
     }
 
