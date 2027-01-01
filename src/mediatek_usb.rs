@@ -488,7 +488,7 @@ mod tests {
             interrupt_in,
         ])));
         // Endpoint zero is reserved for control transfers and is not a valid
-        // bulk endpoint even if malformed descriptor transfer_type claim otherwise.
+        // bulk endpoint, regardless of the transfer type reported by libusb.
         assert!(!interface_has_bulk_in_out_pair(&interface(vec![
             endpoint_zero_in,
             endpoint_zero_out,
