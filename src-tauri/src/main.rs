@@ -8,6 +8,7 @@ use xt2055_diagnostics::firmware::{
     FirmwareInspectionError,
 };
 use xt2055_diagnostics::sparse::SparseParseError;
+use xt2055_diagnostics::mediatek_preloader::identify_preloader_devices;
 use xt2055_diagnostics::mediatek_usb::{
     discover_mediatek_usb_devices, observe_mediatek_usb_window as observe_usb_window, MediaTekUsbObservationState,
     MediaTekUsbSessionState, MediaTekUsbStage,
@@ -318,6 +319,13 @@ async fn discover_devices() -> DeviceSummary {
         fastboot_error,
         fastboot_identity_error,
     }
+}
+
+#[tauri::command]
+async fn identify_mediatek_preloader() -> Result<xt2055_diagnostics::mediatek_preloader::PreloaderProbeReport, String> {
+    tauri::async_runtime::spawn_blocking(identify_preloader_devices)
+        .await
+        .map_err(|_| "Falha interna durante a identificação Preloader.".to_owned())
 }
 
 #[tauri::command]
@@ -756,7 +764,7 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, observe_mediatek_usb_window, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight, inspect_da_artifact, inspect_da_container])
+        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, identify_mediatek_preloader, observe_mediatek_usb_window, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight, inspect_da_artifact, inspect_da_container])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
 }
