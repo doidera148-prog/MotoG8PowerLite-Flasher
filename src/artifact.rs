@@ -14,6 +14,8 @@ const MARKERS: &[(&[u8], &str)] = &[
     (b"MT6765", "MT6765"),
     (b"MT6768", "MT6768"),
     (b"Preloader", "Preloader"),
+    (b"- general:", "scatter_general_section"),
+    (b"partition_index:", "scatter_partition_index"),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +25,7 @@ pub struct ArtifactReport {
     pub header_hex: String,
     pub detected_format: &'static str,
     pub classification: &'static str,
+    pub artifact_kind: &'static str,
     pub platform_markers: Vec<&'static str>,
     pub compatibility: &'static str,
 }
@@ -117,6 +120,9 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         "Raw/unknown binary"
     };
 
+    let has_scatter_markers = found.contains(&"scatter_general_section")
+        && found.contains(&"scatter_partition_index");
+    let is_auth_candidate = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("auth"));
     let has_da_marker = found.iter().any(|marker| {
         matches!(
             *marker,
@@ -124,6 +130,17 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         )
     });
     let has_preloader_marker = found.contains(&"Preloader");
+    let artifact_kind = if has_da_marker {
+        "download_agent_candidate_unverified"
+    } else if has_scatter_markers {
+        "mediatek_scatter_candidate"
+    } else if is_auth_candidate {
+        "authorization_file_candidate_unverified"
+    } else if has_preloader_marker {
+        "preloader_candidate_unverified"
+    } else {
+        "unknown_artifact"
+    };
     let classification = if has_da_marker {
         "possible_download_agent_marker"
     } else if has_preloader_marker {
@@ -143,6 +160,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         header_hex,
         detected_format,
         classification,
+        artifact_kind,
         platform_markers: found,
         compatibility: "Marcadores textuais são indícios, não validação estrutural. Não comprovam DA, HWCODE, autenticação ou compatibilidade XT2055-2.",
     })
