@@ -95,7 +95,7 @@ struct MediaTekUsbEndpointSummary {
 
 #[derive(Serialize)]
 struct MediaTekUsbInterfaceSummary {
-    configuration: u8,
+    configuration_index: u8,
     interface_number: u8,
     alternate_setting: u8,
     class_code: u8,
@@ -363,7 +363,7 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
                         .interfaces
                         .into_iter()
                         .map(|interface| MediaTekUsbInterfaceSummary {
-                            configuration: interface.configuration,
+                            configuration_index: interface.configuration_index,
                             interface_number: interface.interface_number,
                             alternate_setting: interface.alternate_setting,
                             class_code: interface.class_code,
