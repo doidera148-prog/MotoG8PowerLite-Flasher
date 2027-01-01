@@ -17,7 +17,7 @@ const MTKCLIENT_PRELOADER_PRODUCT_IDS: &[u16] = &[0x2001, 0x201d, 0x20ff, 0x3000
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaTekUsbStage {
     BootRomCandidate,
-    PreloaderObserved,
+    PreloaderPidMatched,
     PreloaderCandidate,
     Ambiguous,
 }
@@ -267,7 +267,7 @@ fn classify_stage(vendor_id: u16, product_id: u16) -> MediaTekUsbStage {
     } else if product_id == MT65XX_BROM_PRODUCT_ID {
         MediaTekUsbStage::BootRomCandidate
     } else if product_id == MT65XX_PRELOADER_PRODUCT_ID {
-        MediaTekUsbStage::PreloaderObserved
+        MediaTekUsbStage::PreloaderPidMatched
     } else if MTKCLIENT_PRELOADER_PRODUCT_IDS.contains(&product_id) {
         MediaTekUsbStage::PreloaderCandidate
     } else {
@@ -354,7 +354,7 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
                 let preloader_present = discovery.devices.iter().any(|device| {
                     matches!(
                         device.stage,
-                        MediaTekUsbStage::PreloaderObserved | MediaTekUsbStage::PreloaderCandidate
+                        MediaTekUsbStage::PreloaderPidMatched | MediaTekUsbStage::PreloaderCandidate
                     )
                 });
                 if brom_present {
@@ -541,7 +541,7 @@ mod tests {
         );
         assert_eq!(
             classify_stage(0x0e8d, 0x2000),
-            MediaTekUsbStage::PreloaderObserved
+            MediaTekUsbStage::PreloaderPidMatched
         );
         for pid in [0x2001, 0x201d, 0x20ff, 0x3000, 0x6000] {
             assert_eq!(
@@ -567,7 +567,7 @@ mod tests {
             stages,
             vec![
                 MediaTekUsbStage::BootRomCandidate,
-                MediaTekUsbStage::PreloaderObserved,
+                MediaTekUsbStage::PreloaderPidMatched,
                 MediaTekUsbStage::PreloaderCandidate,
                 MediaTekUsbStage::BootRomCandidate,
             ]
@@ -582,7 +582,7 @@ mod tests {
     fn every_passive_observation_starts_without_an_active_protocol_session() {
         for (vendor_id, product_id, expected_stage) in [
             (0x0e8d, 0x0003, MediaTekUsbStage::BootRomCandidate),
-            (0x0e8d, 0x2000, MediaTekUsbStage::PreloaderObserved),
+            (0x0e8d, 0x2000, MediaTekUsbStage::PreloaderPidMatched),
             (0x0e8d, 0x2001, MediaTekUsbStage::PreloaderCandidate),
             // A matching PID from another vendor must not become a BROM candidate.
             (0x1234, 0x0003, MediaTekUsbStage::Ambiguous),
