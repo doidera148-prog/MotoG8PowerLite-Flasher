@@ -161,19 +161,19 @@ identifyPreloaderButton.addEventListener("click", async () => {
   const target = mediatekUsbResult;
   if (!isTauri()) return showError(target, "O handshake Preloader está disponível no aplicativo desktop Tauri.");
   identifyPreloaderButton.disabled = true;
-  target.textContent = "Procurando porta MediaTek Preloader e executando somente handshake + leitura HWCODE…";
+  target.textContent = "Procurando porta MediaTek Preloader e executando somente handshake + identificação HWCODE/HW/SW…";
   target.dataset.state = "idle";
   try {
     const report = await invoke("identify_mediatek_preloader");
     const lines = [
       `Portas candidatas 0E8D:2000: ${report.candidate_ports}`,
       `Identificações protocolares válidas: ${report.identified_devices.length}`,
-      ...report.identified_devices.map((device) =>
+      ...report.identified_devices.flatMap((device) => [
         `HWCODE 0x${device.hw_code.toString(16).padStart(4, "0").toUpperCase()} — ${device.matches_mt6765 ? "compatível com MT6765" : "não corresponde ao MT6765 esperado"}`,
         `HW subcode 0x${device.hw_sub_code.toString(16).padStart(4, "0").toUpperCase()} · HW version 0x${device.hw_version.toString(16).padStart(4, "0").toUpperCase()} · SW version 0x${device.sw_version.toString(16).padStart(4, "0").toUpperCase()}`
-      ),
+      ]),
       ...(report.warnings ?? []).map((warning) => `Aviso: ${warning}`),
-      "Escopo: handshake Preloader e GET_HW_CODE somente. Nenhum MEID/SOC-ID, DA, autenticação, memória ou partição foi acessado."
+      "Escopo: handshake Preloader, GET_HW_CODE e GET_HW_SW_VER somente. Nenhum MEID/SOC-ID, DA, autenticação, memória ou partição foi acessado."
     ];
     target.textContent = lines.join("\n");
     target.dataset.state = report.identified_devices.length ? "success" : "warning";
