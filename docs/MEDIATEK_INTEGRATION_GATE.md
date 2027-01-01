@@ -12,6 +12,9 @@ The maintainer's device-specific requirement is that XT2055-2 firmware recovery 
 
 The local artifact inspector is an offline triage aid only. It computes a bounded streaming SHA-256, records a short header, and searches for known text markers. Its output is not a Download Agent parser or validator.
 
+- `sha256` covers the complete inspected file and identifies its bytes; it does not establish who supplied the file, whether it is vendor-signed, or whether it is authorized.
+- `digest_scope` is `entire_file`; this is an integrity identifier, not a provenance or authenticity verdict.
+- `provenance_status` remains `not_established` until an independently verifiable source chain is available.
 - `detected_format` identifies only a recognizable file header; it does not validate the complete container.
 - `platform_markers` are byte-string matches and may occur in unrelated data.
 - `structural_validation` is always `not_performed` in this implementation.
