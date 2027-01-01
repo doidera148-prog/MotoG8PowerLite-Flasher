@@ -138,3 +138,7 @@ Engineering consequence:
 - We now have community evidence that a DA can be initialized and eMMC/partition metadata read on this target family.
 - This is sufficient to refine the research checklist and test fixtures, **not** to implement an active transport or select a DA.
 - Keep DA provenance, authentication authorization, and exact Motorola Software Fix compatibility as separate unresolved gates.
+
+### USB descriptor export semantics
+
+The version 1 JSON export includes a `usb_observation_semantics` object. Its `DESCRIPTOR_ONLY` scope explicitly records that USB enumeration does not verify the handset model, start a protocol session, establish Motorola service authorization, or permit active transport. VID/PID and interface descriptors are bus observations only. These fields are fixed negative assertions about the implementation's current scope, not claims about the connected device's actual service state. Automated Node tests pin this object and its fail-closed values.
