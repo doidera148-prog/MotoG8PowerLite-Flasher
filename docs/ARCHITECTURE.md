@@ -250,3 +250,8 @@ The observer preserves independent per-device stage classifications when multipl
 
 
 A captura manual é somente um snapshot de descritores USB, não uma sessão de transporte MediaTek. Os estados `NotDetected`, `DevicesObserved` e `Inconclusive` descrevem apenas o resultado da enumeração. Nenhum deles indica prontidão de protocolo ou autorização. Não existe estado de sessão BROM/Preloader ativo: o observador não executa handshake, não envia DA, não inicia SLA/DAA/SBC, não autentica, não lê/escreve memória e não mantém uma conexão USB aberta. Qualquer futura modelagem de sessão ativa depende primeiro de um contrato oficial autorizado para o XT2055-2 e deve permanecer separada do observador passivo.
+
+
+## Android Sparse integrity and resource handling
+
+The Sparse inspector supports the version-1 format family with forward-compatible minor versions and bounded header extensions. It validates logical block coverage and computes the standard reflected IEEE CRC-32 over the expanded logical image without materializing that image. RAW payload is streamed; FILL is synthesized through a fixed buffer; DONT_CARE zero runs use GF(2) matrix advancement so multi-GiB ranges do not require a byte-by-byte scan. Each CRC32 chunk is checked at its position in the logical stream. A non-zero header `image_checksum` is also checked against the completed logical image; zero is reported as not supplied. CRC is an integrity check only and does not authenticate firmware. Sparse parsing remains read-only and never emits a device write plan.
