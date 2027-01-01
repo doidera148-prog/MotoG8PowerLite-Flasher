@@ -16,9 +16,18 @@ jobs:
           submodules: recursive
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: linux-deb-cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: linux-deb-cargo-${{ runner.os }}-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install Tauri Linux dependencies
         run: |
           sudo apt-get update
@@ -27,6 +36,12 @@ jobs:
         run: npm install
       - name: Build Debian package
         run: npm run build
+      - name: Verify Debian package metadata
+        run: |
+          DEB="$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' -print -quit)"
+          test -n "$DEB"
+          dpkg-deb --info "$DEB"
+          dpkg-deb --contents "$DEB"
       - name: Upload .deb
         uses: actions/upload-artifact@v4
         with:
