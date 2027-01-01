@@ -65,8 +65,10 @@ function renderMediaTekUsb(report) {
     const stage = device.stage === "boot_rom_candidate"
       ? "Candidato a BROM pelo VID/PID 0E8D:0003 (relato comunitário específico MT6765/XT2055-2; não confirma estágio, identidade nem sessão ativa)"
       : device.stage === "preloader_observed"
-        ? "Preloader observado (PID 0E8D:2000 documentado no AOSP)"
-        : "MediaTek observado; estágio não confirmado";
+        ? "Preloader observado (PID 0E8D:2000)"
+        : device.stage === "preloader_candidate"
+          ? "PID candidato Preloader (lista pública MTKClient; requer confirmação no aparelho)"
+          : "MediaTek observado; estágio não confirmado";
     const identityBoundary = "Identidade do modelo: não verificada. VID/PID e descritores USB não comprovam que o aparelho seja um XT2055-2.";
     const interfaces = device.interfaces.map((item) =>
       `IF ${item.interface_number}/${item.alternate_setting} · classe ${item.class_code.toString(16).padStart(2, "0")} · subclasse ${item.subclass_code.toString(16).padStart(2, "0")} · protocolo ${item.protocol_code.toString(16).padStart(2, "0")}`
