@@ -11,7 +11,7 @@ use xt2055_diagnostics::sparse::SparseParseError;
 use xt2055_diagnostics::mediatek_preloader::identify_preloader_devices;
 use xt2055_diagnostics::mediatek_usb::{
     discover_mediatek_usb_devices, observe_mediatek_usb_window as observe_usb_window, MediaTekUsbObservationState,
-    MediaTekUsbSessionState, MediaTekUsbStage,
+    MediaTekUsbEndpoint, MediaTekUsbSessionState, MediaTekUsbStage,
 };
 use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
 use xt2055_diagnostics::{
@@ -84,6 +84,14 @@ struct DeviceSummary {
 }
 
 #[derive(Serialize)]
+struct MediaTekUsbEndpointSummary {
+    address: u8,
+    attributes: u8,
+    max_packet_size: u16,
+    interval: u8,
+}
+
+#[derive(Serialize)]
 struct MediaTekUsbInterfaceSummary {
     configuration: u8,
     interface_number: u8,
@@ -91,6 +99,7 @@ struct MediaTekUsbInterfaceSummary {
     class_code: u8,
     subclass_code: u8,
     protocol_code: u8,
+    endpoints: Vec<MediaTekUsbEndpointSummary>,
 }
 
 #[derive(Serialize)]
@@ -357,6 +366,16 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
                             class_code: interface.class_code,
                             subclass_code: interface.subclass_code,
                             protocol_code: interface.protocol_code,
+                            endpoints: interface
+                                .endpoints
+                                .into_iter()
+                                .map(|endpoint: MediaTekUsbEndpoint| MediaTekUsbEndpointSummary {
+                                    address: endpoint.address,
+                                    attributes: endpoint.attributes,
+                                    max_packet_size: endpoint.max_packet_size,
+                                    interval: endpoint.interval,
+                                })
+                                .collect(),
                         })
                         .collect(),
                 })
