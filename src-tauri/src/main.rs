@@ -125,6 +125,11 @@ struct MediaTekUsbTimelineSummary {
     brom_candidate_samples: usize,
     preloader_samples: usize,
     inconclusive_samples: usize,
+    brom_first_seen_ms: Option<u64>,
+    brom_last_seen_ms: Option<u64>,
+    brom_observed_span_ms: Option<u64>,
+    brom_disconnect_events: usize,
+    preloader_after_brom_ms: Option<u64>,
     events: Vec<MediaTekUsbTimelineEventSummary>,
 }
 
@@ -380,6 +385,11 @@ async fn observe_mediatek_usb_window(window_ms: u64) -> Result<MediaTekUsbTimeli
             brom_candidate_samples: timeline.brom_candidate_samples,
             preloader_samples: timeline.preloader_samples,
             inconclusive_samples: timeline.inconclusive_samples,
+            brom_first_seen_ms: timeline.brom_first_seen_ms,
+            brom_last_seen_ms: timeline.brom_last_seen_ms,
+            brom_observed_span_ms: timeline.brom_observed_span_ms,
+            brom_disconnect_events: timeline.brom_disconnect_events,
+            preloader_after_brom_ms: timeline.preloader_after_brom_ms,
             events: timeline.events.into_iter().map(|event| {
                 MediaTekUsbTimelineEventSummary {
                     elapsed_ms: event.elapsed_ms,
