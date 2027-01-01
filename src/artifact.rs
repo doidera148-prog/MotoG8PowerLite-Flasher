@@ -19,6 +19,12 @@ const MARKERS: &[(&[u8], &str)] = &[
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArtifactMarkerOffset {
+    pub marker: &'static str,
+    pub offset: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArtifactReport {
     pub file_size: u64,
     pub sha256: String,
@@ -27,6 +33,7 @@ pub struct ArtifactReport {
     pub classification: &'static str,
     pub artifact_kind: &'static str,
     pub platform_markers: Vec<&'static str>,
+    pub marker_offsets: Vec<ArtifactMarkerOffset>,
     pub compatibility: &'static str,
 }
 
@@ -53,6 +60,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     hasher.update(header);
 
     let mut found = Vec::new();
+    let mut marker_offsets = Vec::new();
     let mut carry = Vec::new();
     let max_marker_len = MARKERS
         .iter()
@@ -62,15 +70,20 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     let mut buffer = [0_u8; 64 * 1024];
     let mut file_size = header_len as u64;
 
-    let mut scan = |bytes: &[u8]| {
+    let mut scan = |bytes: &[u8], base_offset: u64| {
         for (marker, label) in MARKERS {
-            if !found.contains(label) && bytes.windows(marker.len()).any(|window| window == *marker)
-            {
-                found.push(*label);
+            if !found.contains(label) {
+                if let Some(position) = bytes.windows(marker.len()).position(|window| window == *marker) {
+                    found.push(*label);
+                    marker_offsets.push(ArtifactMarkerOffset {
+                        marker: label,
+                        offset: base_offset + position as u64,
+                    });
+                }
             }
         }
     };
-    scan(header);
+    scan(header, 0);
     let carry_len = max_marker_len.saturating_sub(1).min(header.len());
     carry.extend_from_slice(&header[header.len() - carry_len..]);
 
@@ -79,6 +92,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         if count == 0 {
             break;
         }
+        let searchable_base_offset = file_size.saturating_sub(carry.len() as u64);
         let next_file_size = file_size
             .checked_add(count as u64)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "artifact size overflow"))?;
@@ -94,7 +108,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         let mut searchable = Vec::with_capacity(carry.len() + chunk.len());
         searchable.extend_from_slice(&carry);
         searchable.extend_from_slice(chunk);
-        scan(&searchable);
+        scan(&searchable, searchable_base_offset);
         let keep = max_marker_len.saturating_sub(1).min(searchable.len());
         carry.clear();
         carry.extend_from_slice(&searchable[searchable.len() - keep..]);
@@ -162,6 +176,7 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         classification,
         artifact_kind,
         platform_markers: found,
+        marker_offsets,
         compatibility: "Marcadores textuais são indícios, não validação estrutural. Não comprovam DA, HWCODE, autenticação ou compatibilidade XT2055-2.",
     })
 }
@@ -207,6 +222,7 @@ mod tests {
         fs::remove_file(path).expect("remove fixture");
         assert_eq!(report.classification, "possible_download_agent_marker");
         assert!(report.platform_markers.contains(&"MTK_AllInOne_DA"));
+        assert_eq!(report.marker_offsets[0].offset, (64 + 65_530) as u64);
     }
 
     #[test]
@@ -218,6 +234,7 @@ mod tests {
         fs::remove_file(path).expect("remove fixture");
         assert_eq!(report.classification, "possible_download_agent_marker");
         assert!(report.platform_markers.contains(&"MTK_AllInOne_DA"));
+        assert_eq!(report.marker_offsets[0].offset, 60);
     }
 
     #[test]
