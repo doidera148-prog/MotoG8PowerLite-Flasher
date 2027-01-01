@@ -248,7 +248,8 @@ mod tests {
 
     #[test]
     fn rejects_section_outside_container() {
-        let data = fixture(0x0766, 0x1000, b"short");
+        let mut data = fixture(0x0766, 0x1000, b"short");
+        data.truncate(40);
         assert_eq!(
             inspect_da_container_bytes(&data, &[0x0766]),
             Err(DaContainerError::InvalidSection {
