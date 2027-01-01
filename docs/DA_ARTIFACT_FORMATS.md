@@ -60,7 +60,25 @@ A página indica o item de download:
 
 O conteúdo está atrás de acesso comercial. Nenhum arquivo foi obtido desta coleção.
 
-### 4. Espelho AndroidFileHost — não verificado quanto ao conteúdo
+#### 4. Segundo DA listado para XT2055
+
+A mesma coleção ONFIX também lista um segundo candidato, mais antigo:
+
+```text
+Moto/XT2055/MTK_AllInOne_DA_20191129.e397c16a.bin
+```
+
+A listagem coloca os dois DAs, o Preloader `preloader_blackjack_64.bin`, o Scatter e `auth_sv5.auth` sob o diretório XT2055. Isso comprova associação documental do conjunto à família do aparelho, mas não permite concluir qual DA foi usado em cada sessão nem se os dois têm a mesma estrutura/compatibilidade.
+
+### 5. Preloader público separado do DA
+
+O repositório público MTKClient contém um arquivo chamado `preloader_blackjack_64.bin` em:
+
+- https://github.com/bkerler/mtkclient/blob/main/mtkclient/Loader/Preloader/preloader_blackjack_64.bin
+
+É um **Preloader**, não um Download Agent. Sua existência fornece uma referência pública para inventário e comparação offline, mas não autentica nem substitui o DA XT2055. O arquivo não foi copiado para este projeto.
+
+### 6. Espelho AndroidFileHost — não verificado quanto ao conteúdo
 
 Foi localizado um pacote chamado `DA FILES MTK November 2023.zip`, anunciado com 2,1 GB e MD5 `204b4a4323aacd7df716331ec74b7e70`:
 
@@ -68,7 +86,7 @@ Foi localizado um pacote chamado `DA FILES MTK November 2023.zip`, anunciado com
 
 A página exige sessão para iniciar o download. Não foi possível inspecionar o conteúdo interno nem confirmar que contém o DA XT2055. Não o tratar como espelho verificado da coleção ONFIX.
 
-### 5. Evidência separada de sessão no XT2055-2
+### 7. Evidência separada de sessão no XT2055-2
 
 Um registro de serviço publicado para XT2055-2 mostra:
 - MT6765 / HWCODE `0x0766`;
@@ -81,21 +99,28 @@ Referência:
 
 O log não identifica o hash nem a versão do DA. Portanto, **não prova que o binário `7edc4db6` ou `476168` foi o utilizado nessa sessão XT2055-2**.
 
+## Evidência adicional de fluxo BROM no XT2055-2
+
+Um registro público de serviço para XT2055-2 informa MT6765/HWCODE `0x0766`, Secure Boot ativo, SLA desativado e DA Auth ativo. O texto registra carregamento do Download Agent, envio/inicialização do Preloader e etapas de sincronização até conexão ao DA. É evidência de que uma ferramenta de serviço estabeleceu uma sessão DA no modelo; não identifica o arquivo por hash e não demonstra que o DA listado pela ONFIX foi o utilizado.
+
+Referência:
+- https://forum.gsmhosting.com/vbb/f1110/motorola-xt2055-2-frp-solution-3026038/
+
 ## Tentativas de obtenção nesta investigação
 
 - Endpoint direto do backup ClanCells XT2055-2: transferência falhou. Esse backup é firmware/dump, não o pacote DA confirmado.
-- Pacote AndroidFileHost de 2,1 GB: transferência falhou; a página informa que é necessário estar autenticado.
+- Pacote AndroidFileHost de 2,1 GB: a página apresenta o botão de download, mas informa explicitamente que é necessário estar autenticado. O conteúdo do ZIP não foi obtido nem inspecionado.
 - Coleção ONFIX 1,01 GB: conteúdo listado, mas download sujeito ao acesso comercial do site.
 
 Nenhuma autenticação, paywall ou controle de acesso foi contornado.
 
 ## Regras para o projeto
 
-1. Manter o DA como **candidato de proveniência**, não como loader validado para XT2055-2.
+1. Manter ambos os DAs como **candidatos de proveniência**, não como loaders validados para XT2055-2.
 2. Não embutir nem distribuir os binários proprietários do CM2MT2 ou de coleções comerciais.
 3. Não inferir que o arquivo `auth_sv5.auth` seja autorização válida para uma sessão específica; sua presença na mesma pasta não comprova validade, titularidade ou compatibilidade.
 4. Não enviar DA, AUTH, preloader ou comandos de gravação ao telefone durante inspeção offline.
-5. Ao obter legalmente o binário, registrar tamanho, SHA-256, cabeçalho, marcadores e comparação com os outros nomes. A igualdade entre `476168` e `7edc4db6` só pode ser declarada após comparação byte a byte/hash.
+5. Ao obter legalmente os binários, registrar tamanho, SHA-256, cabeçalho, marcadores e comparação entre os candidatos `20191129.e397c16a`, `20191202.7edc4db6` e a variante nomeada `20191202.1608_476168`. Nenhuma equivalência pode ser declarada sem comparação byte a byte/hash.
 6. A classificação no inspector deve dizer `DA candidate — unverified` até haver identificação estrutural e evidência de compatibilidade independente. Mesmo uma correspondência estrutural não prova aceitação/autorização pelo dispositivo.
 
 ## Próxima etapa
