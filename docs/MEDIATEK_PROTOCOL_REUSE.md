@@ -87,3 +87,7 @@ If the phone appears only as raw USB BROM (`0E8D:0003`), the present serial Prel
 ## USB endpoint descriptor semantics
 
 The passive inventory stores libusb's decoded endpoint transfer type as `transfer_type`; it does not retain the raw USB bmAttributes byte. The bulk-pair predicate therefore checks the decoded Bulk type, endpoint number nonzero, endpoint-address reserved bits clear, and opposite IN/OUT directions. It must not claim to validate reserved bits in bmAttributes because those bits are not exposed by the current model. A matching pair remains only a transport candidate, not proof of a compatible BROM protocol.
+
+## Timed observer: partial descriptor failures
+
+The timed USB observer counts a sample as inconclusive when either top-level enumeration reports warnings or any readable MediaTek device has a configuration-descriptor warning. The snapshot may still be classified as `devices_observed` because at least one device was identified; the timeline's inconclusive counter separately preserves the partial-read failure. This avoids presenting a partially readable sample as fully conclusive. These counts remain passive observations and do not establish a BROM protocol session.
