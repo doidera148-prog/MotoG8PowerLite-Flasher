@@ -290,12 +290,14 @@ mod tests {
 
     #[test]
     fn every_passive_observation_starts_without_an_active_protocol_session() {
-        for (product_id, expected_stage) in [
-            (0x0003, MediaTekUsbStage::BootRomCandidate),
-            (0x2000, MediaTekUsbStage::PreloaderObserved),
-            (0x2001, MediaTekUsbStage::Ambiguous),
+        for (vendor_id, product_id, expected_stage) in [
+            (0x0e8d, 0x0003, MediaTekUsbStage::BootRomCandidate),
+            (0x0e8d, 0x2000, MediaTekUsbStage::PreloaderObserved),
+            (0x0e8d, 0x2001, MediaTekUsbStage::Ambiguous),
+            // A matching PID from another vendor must not become a BROM candidate.
+            (0x1234, 0x0003, MediaTekUsbStage::Ambiguous),
         ] {
-            let observation = build_observation(0x0e8d, product_id, Vec::new(), Vec::new());
+            let observation = build_observation(vendor_id, product_id, Vec::new(), Vec::new());
 
             assert_eq!(observation.stage, expected_stage);
             assert_eq!(
