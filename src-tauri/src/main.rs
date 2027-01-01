@@ -33,6 +33,10 @@ struct ArtifactSummary {
     platform_markers: Vec<&'static str>,
     marker_offsets: Vec<ArtifactMarkerOffsetSummary>,
     compatibility: &'static str,
+    hwcode_verified: bool,
+    device_compatibility_verified: bool,
+    service_authorization_verified: bool,
+    artifact_executed: bool,
 }
 
 #[derive(Serialize)]
