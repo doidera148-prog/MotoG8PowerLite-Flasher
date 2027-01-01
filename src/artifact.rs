@@ -102,7 +102,7 @@ mod tests {
         assert_eq!(report.file_size, 11);
         assert_eq!(report.detected_format, "PE/DOS executable header");
         assert_eq!(report.classification, "executable_container");
-        assert_eq!(report.sha256.len(), 64);
+        assert_eq!(\n            report.sha256,\n            "28524564edda1b108470ea68cd2b6a5d56fd4f5c401aa1d236c141a7a6d5831d"\n        );
         assert!(report.compatibility.contains("Não determinada"));
     }
 }
