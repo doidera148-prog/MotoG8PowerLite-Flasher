@@ -76,8 +76,10 @@
         <input id="artifact-path" type="text" autocomplete="off" spellcheck="false" placeholder="Selecione um DA, payload ou Preloader">
         <button id="select-artifact" class="button secondary">Selecionar artefato</button>
         <button id="inspect-artifact" class="button secondary">Calcular hash e inspecionar</button>
+        <button id="inspect-da-container" class="button secondary">Analisar container DA</button>
       </div>
       <div id="artifact-result" class="result empty-state" role="status">Nenhum artefato inspecionado.</div>
+      <div id="da-container-result" class="result empty-state" role="status">Análise estrutural DADA ainda não executada.</div>
       <div class="sparse-heading">
         <div><h3>Análise Android Sparse</h3><p class="hint">Etapa separada: descompacta em fluxo apenas para análise, sem criar arquivos ou gravar no aparelho.</p></div>
         <button id="inspect-sparse" class="button secondary">Analisar imagens</button>
