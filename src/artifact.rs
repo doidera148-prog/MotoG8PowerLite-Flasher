@@ -73,7 +73,10 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     let mut scan = |bytes: &[u8], base_offset: u64| {
         for (marker, label) in MARKERS {
             if !found.contains(label) {
-                if let Some(position) = bytes.windows(marker.len()).position(|window| window == *marker) {
+                if let Some(position) = bytes
+                    .windows(marker.len())
+                    .position(|window| window == *marker)
+                {
                     found.push(*label);
                     marker_offsets.push(ArtifactMarkerOffset {
                         marker: *label,
@@ -134,9 +137,11 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         "Raw/unknown binary"
     };
 
-    let has_scatter_markers = found.contains(&"scatter_general_section")
-        && found.contains(&"scatter_partition_index");
-    let is_auth_candidate = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("auth"));
+    let has_scatter_markers =
+        found.contains(&"scatter_general_section") && found.contains(&"scatter_partition_index");
+    let is_auth_candidate = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("auth"));
     let has_da_marker = found.iter().any(|marker| {
         matches!(
             *marker,
@@ -255,7 +260,10 @@ mod tests {
         fs::write(&path, b"synthetic auth fixture").expect("write fixture");
         let report = inspect_artifact(&path).expect("inspect auth fixture");
         fs::remove_file(path).expect("remove fixture");
-        assert_eq!(report.artifact_kind, "authorization_file_candidate_unverified");
+        assert_eq!(
+            report.artifact_kind,
+            "authorization_file_candidate_unverified"
+        );
     }
 
     #[test]
