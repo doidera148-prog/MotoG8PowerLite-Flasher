@@ -119,7 +119,10 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
         observations.push(MediaTekUsbDevice {
             vendor_id: readable.descriptor.vendor_id,
             product_id: readable.descriptor.product_id,
-            stage: classify_stage(readable.descriptor.vendor_id, readable.descriptor.product_id),
+            stage: classify_stage(
+                readable.descriptor.vendor_id,
+                readable.descriptor.product_id,
+            ),
             interfaces,
             descriptor_warnings,
         });
@@ -245,7 +248,10 @@ mod tests {
     #[test]
     fn multiple_mediatek_devices_keep_independent_stage_classifications() {
         let product_ids = [0x0003, 0x2000, 0x2001, 0x0003];
-        let stages: Vec<_> = product_ids.into_iter().map(|pid| classify_stage(0x0e8d, pid)).collect();
+        let stages: Vec<_> = product_ids
+            .into_iter()
+            .map(|pid| classify_stage(0x0e8d, pid))
+            .collect();
 
         assert_eq!(
             stages,
