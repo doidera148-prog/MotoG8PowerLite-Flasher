@@ -354,7 +354,7 @@ async fn inspect_sparse_images(path: String) -> Result<Vec<SparseEntrySummary>, 
             SparseEntrySummary {
                 name: entry.name,
                 present: entry.present,
-                format: report.as_ref().map(|_| "Android Sparse v1.0"),
+                format: report.as_ref().map(|_| "Android Sparse v1.x"),
                 block_size: report.as_ref().map(|item| item.block_size),
                 total_blocks: report.as_ref().map(|item| item.total_blocks),
                 logical_size: report.as_ref().map(|item| item.logical_size),
