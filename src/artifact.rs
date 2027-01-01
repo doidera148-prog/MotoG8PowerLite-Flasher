@@ -19,21 +19,34 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     let mut file = File::open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a regular file"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "not a regular file",
+        ));
     }
+
     let mut header = [0_u8; 64];
     let header_len = file.read(&mut header)?;
     let header = &header[..header_len];
+
     let mut hasher = Sha256::new();
     hasher.update(header);
     let mut buffer = [0_u8; 64 * 1024];
     loop {
         let count = file.read(&mut buffer)?;
-        if count == 0 { break; }
+        if count == 0 {
+            break;
+        }
         hasher.update(&buffer[..count]);
     }
+
     let sha256 = format!("{:x}", hasher.finalize());
-    let header_hex = header.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join(" ");
+    let header_hex = header
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+
     let detected_format = if header.starts_with(b"MZ") {
         "PE/DOS executable header"
     } else if header.starts_with(b"\x7fELF") {
@@ -47,12 +60,14 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     } else {
         "Raw/unknown binary"
     };
+
     let classification = match detected_format {
         "PE/DOS executable header" | "ELF executable header" => "executable_container",
         "ZIP archive" => "archive",
         "Android boot image-like header" | "Android Sparse image" => "firmware_image",
         _ => "unclassified",
     };
+
     Ok(ArtifactReport {
         file_size: metadata.len(),
         sha256,
@@ -67,15 +82,23 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
 #[cfg(test)]
 mod tests {
     use super::inspect_artifact;
-    use std::{fs, time::{SystemTime, UNIX_EPOCH}};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     #[test]
     fn hashes_and_classifies_a_candidate_without_executing_it() {
-        let unique = SystemTime::now().duration_since(UNIX_EPOCH).expect("clock").as_nanos();
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
         let path = std::env::temp_dir().join(format!("xt2055-artifact-{unique}.bin"));
         fs::write(&path, b"MZcandidate").expect("write fixture");
+
         let report = inspect_artifact(&path).expect("inspect fixture");
         fs::remove_file(path).expect("remove fixture");
+
         assert_eq!(report.file_size, 11);
         assert_eq!(report.detected_format, "PE/DOS executable header");
         assert_eq!(report.classification, "executable_container");
