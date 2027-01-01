@@ -85,9 +85,12 @@ jobs:
           dpkg -i "$DEB"
           apt-get install -f -y
           PACKAGE="$(dpkg-deb -f "$DEB" Package)"
-          APP_BIN="$(dpkg-query -L "$PACKAGE" | grep -E '^/usr/bin/[^/]+          set +e
-          dbus-run-session -- xvfb-run -a timeout --signal=TERM 12s \
-            /usr/bin/moto-g8-power-lite-flasher > /tmp/moto-flasher-smoke.log 2>&1
+          APP_BIN="$(dpkg-query -L "$PACKAGE" | grep -E '^/usr/bin/[^/]+$' | head -n1)"
+          test -n "$APP_BIN"
+          test -x "$APP_BIN"
+          set +e
+          dbus-run-session -- xvfb-run -a timeout --signal=TERM --kill-after=3s 12s \
+            "$APP_BIN" > /tmp/moto-flasher-smoke.log 2>&1
           STATUS=$?
           set -e
           if [ "$STATUS" -ne 124 ]; then
