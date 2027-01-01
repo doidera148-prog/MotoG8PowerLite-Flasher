@@ -1,5 +1,7 @@
 use serde::Serialize;
+use std::io::Read;
 use std::path::PathBuf;
+use xt2055_diagnostics::da_container::inspect_da_container_bytes;
 use xt2055_diagnostics::artifact::{inspect_artifact, ArtifactMarkerOffset};
 use xt2055_diagnostics::firmware::{
     inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload,
@@ -39,6 +41,33 @@ struct ArtifactSummary {
     hwcode_verified: bool,
     device_compatibility_verified: bool,
     service_authorization_verified: bool,
+    artifact_executed: bool,
+}
+
+#[derive(Serialize)]
+struct DaSectionSummary {
+    file_offset: u32,
+    file_size: u32,
+    load_address: u32,
+    signature_size: u32,
+}
+
+#[derive(Serialize)]
+struct DaEntrySummary {
+    entry_offset: usize,
+    hw_code: u16,
+    hw_sub_code: u16,
+    section_count: u16,
+    sections: Vec<DaSectionSummary>,
+}
+
+#[derive(Serialize)]
+struct DaContainerSummary {
+    file_size: usize,
+    matched_hw_codes: Vec<u16>,
+    entries: Vec<DaEntrySummary>,
+    signature_validation: &'static str,
+    device_compatibility: &'static str,
     artifact_executed: bool,
 }
 
@@ -536,6 +565,51 @@ async fn inspect_preflight(path: String) -> Result<PreflightSummary, String> {
 }
 
 #[tauri::command]
+async fn inspect_da_container(path: String) -> Result<DaContainerSummary, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        const MAX_DA_BYTES: u64 = 128 * 1024 * 1024;
+        let artifact_path = PathBuf::from(path);
+        let metadata = std::fs::metadata(&artifact_path)
+            .map_err(|_| "Não foi possível acessar o arquivo DA selecionado.".to_owned())?;
+        if !metadata.is_file() || metadata.len() > MAX_DA_BYTES {
+            return Err("O DA precisa ser um arquivo regular de até 128 MiB.".to_owned());
+        }
+
+        let mut bytes = Vec::new();
+        std::fs::File::open(&artifact_path)
+            .and_then(|file| file.take(MAX_DA_BYTES + 1).read_to_end(&mut bytes))
+            .map_err(|_| "Falha ao ler o arquivo DA.".to_owned())?;
+        if bytes.len() as u64 > MAX_DA_BYTES {
+            return Err("O arquivo DA excedeu o limite de 128 MiB durante a leitura.".to_owned());
+        }
+
+        let report = inspect_da_container_bytes(&bytes, &[0x0766, 0x6765])
+            .map_err(|error| format!("Container DADA não validado: {error:?}"))?;
+        Ok(DaContainerSummary {
+            file_size: report.file_size,
+            matched_hw_codes: report.matched_hw_codes,
+            entries: report.entries.into_iter().map(|entry| DaEntrySummary {
+                entry_offset: entry.entry_offset,
+                hw_code: entry.hw_code,
+                hw_sub_code: entry.hw_sub_code,
+                section_count: entry.section_count,
+                sections: entry.sections.into_iter().map(|section| DaSectionSummary {
+                    file_offset: section.file_offset,
+                    file_size: section.file_size,
+                    load_address: section.load_address,
+                    signature_size: section.signature_size,
+                }).collect(),
+            }).collect(),
+            signature_validation: report.signature_validation,
+            device_compatibility: report.device_compatibility,
+            artifact_executed: report.artifact_executed,
+        })
+    })
+    .await
+    .map_err(|_| "Falha interna durante a análise do container DA.".to_owned())?
+}
+
+#[tauri::command]
 async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let artifact_path = PathBuf::from(path);
@@ -577,7 +651,7 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight, inspect_da_artifact])
+        .invoke_handler(tauri::generate_handler![discover_devices, inspect_mediatek_usb, inspect_firmware, verify_firmware_payload, inspect_sparse_images, inspect_preflight, inspect_da_artifact, inspect_da_container])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o aplicativo Tauri");
 }
