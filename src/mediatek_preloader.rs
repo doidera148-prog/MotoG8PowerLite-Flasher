@@ -32,10 +32,26 @@ pub struct PreloaderIdentity {
     pub matches_mt6765: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PreloaderProbeStatus {
+    EnumerationFailed,
+    NoCandidatePorts,
+    Identified,
+    PortOpenFailed,
+    HandshakeFailed,
+    ProtocolFailed,
+    MixedResults,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PreloaderProbeReport {
+    pub status: PreloaderProbeStatus,
     pub candidate_ports: usize,
     pub identified_devices: Vec<PreloaderIdentity>,
+    pub port_open_failures: usize,
+    pub handshake_failures: usize,
+    pub protocol_failures: usize,
     pub warnings: Vec<String>,
 }
 
@@ -49,8 +65,12 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         Ok(ports) => ports,
         Err(_) => {
             return PreloaderProbeReport {
+                status: PreloaderProbeStatus::EnumerationFailed,
                 candidate_ports: 0,
                 identified_devices: Vec::new(),
+                port_open_failures: 0,
+                handshake_failures: 0,
+                protocol_failures: 0,
                 warnings: vec!["Não foi possível enumerar portas seriais USB.".to_owned()],
             };
         }
@@ -70,28 +90,61 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
     let candidate_ports = candidates.len();
     let mut identified_devices = Vec::new();
     let mut warnings = Vec::new();
+    let mut port_open_failures = 0;
+    let mut handshake_failures = 0;
+    let mut protocol_failures = 0;
 
     for candidate in candidates {
         match probe_port(&candidate.port_name) {
             Ok(identity) => identified_devices.push(identity),
-            Err(ProbeError::Open) => warnings.push(
-                "Uma porta Preloader candidata não pôde ser aberta; verifique permissões e se outro programa a está utilizando."
-                    .to_owned(),
-            ),
-            Err(ProbeError::Handshake) => warnings.push(
-                "Uma porta Preloader candidata não respondeu ao handshake protocolar."
-                    .to_owned(),
-            ),
-            Err(ProbeError::Protocol) => warnings.push(
-                "Uma porta respondeu, mas a resposta de identificação Preloader foi inválida."
-                    .to_owned(),
-            ),
+            Err(ProbeError::Open) => {
+                port_open_failures += 1;
+                warnings.push(
+                    "Uma porta Preloader candidata não pôde ser aberta; verifique permissões e se outro programa a está utilizando."
+                        .to_owned(),
+                );
+            }
+            Err(ProbeError::Handshake) => {
+                handshake_failures += 1;
+                warnings.push(
+                    "Uma porta Preloader candidata não respondeu ao handshake protocolar."
+                        .to_owned(),
+                );
+            }
+            Err(ProbeError::Protocol) => {
+                protocol_failures += 1;
+                warnings.push(
+                    "Uma porta respondeu, mas a resposta de identificação Preloader foi inválida."
+                        .to_owned(),
+                );
+            }
         }
     }
 
+    let failure_kinds = usize::from(port_open_failures > 0)
+        + usize::from(handshake_failures > 0)
+        + usize::from(protocol_failures > 0);
+    let status = if candidate_ports == 0 {
+        PreloaderProbeStatus::NoCandidatePorts
+    } else if failure_kinds > 1 || (!identified_devices.is_empty() && failure_kinds > 0) {
+        PreloaderProbeStatus::MixedResults
+    } else if !identified_devices.is_empty() {
+        PreloaderProbeStatus::Identified
+    } else if port_open_failures > 0 {
+        PreloaderProbeStatus::PortOpenFailed
+    } else if handshake_failures > 0 {
+        PreloaderProbeStatus::HandshakeFailed
+    } else {
+        PreloaderProbeStatus::ProtocolFailed
+    };
+
     PreloaderProbeReport {
+        status,
         candidate_ports,
         identified_devices,
+        port_open_failures,
+        handshake_failures,
+        protocol_failures,
         warnings,
     }
 }
