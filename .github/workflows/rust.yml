@@ -23,6 +23,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Install Linux serialport build prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libudev-dev pkg-config
+
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
