@@ -354,7 +354,8 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
                 let preloader_present = discovery.devices.iter().any(|device| {
                     matches!(
                         device.stage,
-                        MediaTekUsbStage::PreloaderPidMatched | MediaTekUsbStage::PreloaderCandidate
+                        MediaTekUsbStage::PreloaderPidMatched
+                            | MediaTekUsbStage::PreloaderCandidate
                     )
                 });
                 if brom_present {
