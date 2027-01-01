@@ -341,13 +341,51 @@ mod tests {
 
     #[test]
     fn parses_fill_and_crc_chunks() {
+        let mut crc_state = !0_u32;
+        super::consume_fill(4096, [1, 2, 3, 4], &mut crc_state);
+        let checksum = super::crc32_final(crc_state);
         let image = sparse(
-            &[(0xcac2, 1, vec![1, 2, 3, 4]), (0xcac4, 0, vec![0, 0, 0, 0])],
+            &[(0xcac2, 1, vec![1, 2, 3, 4]), (0xcac4, 0, checksum.to_le_bytes().to_vec())],
             1,
         );
         let report = inspect_sparse(&mut Cursor::new(image)).expect("valid fill image");
         assert_eq!(report.fill_blocks, 1);
         assert_eq!(report.crc32_chunks, 1);
+    }
+
+    #[test]
+    fn validates_raw_chunk_crc_and_rejects_corruption() {
+        let payload = vec![0x5a; 4096];
+        let mut state = !0_u32;
+        state = super::crc32_update(state, &payload);
+        let checksum = super::crc32_final(state);
+        let valid = sparse(
+            &[(0xcac1, 1, payload.clone()), (0xcac4, 0, checksum.to_le_bytes().to_vec())],
+            1,
+        );
+        let report = inspect_sparse(&mut Cursor::new(valid)).expect("valid RAW CRC");
+        assert_eq!(report.crc32_chunks_validated, 1);
+
+        let invalid = sparse(
+            &[(0xcac1, 1, payload), (0xcac4, 0, (checksum ^ 1).to_le_bytes().to_vec())],
+            1,
+        );
+        assert_eq!(
+            inspect_sparse(&mut Cursor::new(invalid)),
+            Err(SparseParseError::InvalidChecksum)
+        );
+    }
+
+    #[test]
+    fn validates_nonzero_global_image_checksum() {
+        let payload = vec![0x33; 4096];
+        let mut state = !0_u32;
+        state = super::crc32_update(state, &payload);
+        let checksum = super::crc32_final(state);
+        let mut image = sparse(&[(0xcac1, 1, payload)], 1);
+        image[24..28].copy_from_slice(&checksum.to_le_bytes());
+        let report = inspect_sparse(&mut Cursor::new(image)).expect("valid global checksum");
+        assert_eq!(report.image_checksum_status, "valid");
     }
 
     #[test]
