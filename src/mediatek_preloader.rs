@@ -18,6 +18,7 @@ const MEDIATEK_VID: u16 = 0x0e8d;
 const PRELOADER_PID: u16 = 0x2000;
 const PRELOADER_BAUD: u32 = 115_200;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_millis(350);
+const HANDSHAKE_STEP_TIMEOUT: Duration = Duration::from_millis(150);
 const IO_TIMEOUT: Duration = Duration::from_millis(80);
 const CMD_GET_HW_SW_VER: u8 = 0xfc;
 const CMD_GET_HW_CODE: u8 = 0xfd;
@@ -150,7 +151,7 @@ fn perform_handshake(port: &mut dyn SerialPort) -> std::io::Result<()> {
     for byte in [0x0a_u8, 0x50, 0x05] {
         port.write_all(&[byte])?;
         let mut response = [0_u8; 1];
-        port.read_exact(&mut response)?;
+        read_exact_with_deadline(port, &mut response, HANDSHAKE_STEP_TIMEOUT)?;
         if response[0] != !byte {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
