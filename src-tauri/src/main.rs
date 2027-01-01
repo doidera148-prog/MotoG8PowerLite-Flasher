@@ -16,6 +16,17 @@ use xt2055_diagnostics::{
 };
 
 #[derive(Serialize)]
+struct ArtifactSummary {
+    file_size: u64,
+    sha256: String,
+    header_hex: String,
+    detected_format: &'static str,
+    classification: &'static str,
+    platform_markers: Vec<&'static str>,
+    compatibility: &'static str,
+}
+
+#[derive(Serialize)]
 struct DeviceSummary {
     adb_devices: Vec<String>,
     fastboot_devices: usize,
