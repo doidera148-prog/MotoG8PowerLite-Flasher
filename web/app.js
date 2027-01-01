@@ -484,6 +484,50 @@ const artifactPath = document.querySelector("#artifact-path");
 const artifactResult = document.querySelector("#artifact-result");
 const selectArtifactButton = document.querySelector("#select-artifact");
 const inspectArtifactButton = document.querySelector("#inspect-artifact");
+const inspectDaContainerButton = document.querySelector("#inspect-da-container");
+const daContainerResult = document.querySelector("#da-container-result");
+
+inspectDaContainerButton.addEventListener("click", async () => {
+  if (!isTauri()) return showError(daContainerResult, "A análise estrutural está disponível no aplicativo desktop Tauri.");
+  const path = artifactPath.value.trim();
+  if (!path) return showError(daContainerResult, "Selecione primeiro um arquivo DA.");
+  inspectDaContainerButton.disabled = true;
+  daContainerResult.textContent = "Validando entradas DADA, tabela de seções e limites do arquivo…";
+  try {
+    const report = await invoke("inspect_da_container", { path });
+    const rows = [
+      ["Tamanho", formatBytes(report.file_size)],
+      ["HWCODEs correspondentes", report.matched_hw_codes.map(code => `0x${code.toString(16).padStart(4, "0")}`).join(", ")],
+      ["Entradas compatíveis", report.entries.length],
+      ["Validação de assinatura", report.signature_validation],
+      ["Compatibilidade do dispositivo", report.device_compatibility],
+      ["Artefato executado", report.artifact_executed ? "Sim" : "Não"]
+    ];
+    for (const [index, entry] of report.entries.entries()) {
+      rows.push([`Entrada ${index + 1}`, `offset 0x${entry.entry_offset.toString(16)} · HW 0x${entry.hw_code.toString(16)} · subcode 0x${entry.hw_sub_code.toString(16)} · ${entry.section_count} seções`]);
+      for (const [sectionIndex, section] of entry.sections.entries()) {
+        rows.push([`Seção ${sectionIndex + 1}`, `arquivo 0x${section.file_offset.toString(16)} · ${formatBytes(section.file_size)} · load 0x${section.load_address.toString(16)} · assinatura ${section.signature_size} bytes`]);
+      }
+    }
+    const list = document.createElement("dl");
+    for (const [label, value] of rows) {
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = label;
+      detail.textContent = String(value);
+      list.append(term, detail);
+    }
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "Estrutura DADA reconhecida e limites validados. Isto não verifica criptograficamente a assinatura, não comprova procedência ou compatibilidade completa e não realiza handshake, autenticação, upload ou gravação.";
+    daContainerResult.replaceChildren(note, list);
+    daContainerResult.dataset.state = "warning";
+  } catch (error) {
+    showError(daContainerResult, String(error));
+  } finally {
+    inspectDaContainerButton.disabled = false;
+  }
+});
 
 selectArtifactButton.addEventListener("click", async () => {
   if (!isTauri()) return showError(artifactResult, "A seleção de arquivos está disponível no aplicativo desktop Tauri.");
