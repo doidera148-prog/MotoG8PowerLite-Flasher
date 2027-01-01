@@ -4,6 +4,18 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 
+const MAX_ARTIFACT_BYTES: u64 = 128 * 1024 * 1024;
+const MARKERS: &[(&[u8], &str)] = &[
+    (b"MTK_DOWNLOAD_AGENT", "MTK_DOWNLOAD_AGENT"),
+    (b"MTK_AllInOne_DA", "MTK_AllInOne_DA"),
+    (b"DA_PL_NO_CERT", "DA_PL_NO_CERT"),
+    (b"MTK_DA_V5", "MTK_DA_V5"),
+    (b"XFLASH", "XFLASH"),
+    (b"MT6765", "MT6765"),
+    (b"MT6768", "MT6768"),
+    (b"Preloader", "Preloader"),
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArtifactReport {
     pub file_size: u64,
@@ -19,34 +31,50 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     let mut file = File::open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "not a regular file",
-        ));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a regular file"));
+    }
+    if metadata.len() > MAX_ARTIFACT_BYTES {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "artifact exceeds inspection size limit"));
     }
 
     let mut header = [0_u8; 64];
     let header_len = file.read(&mut header)?;
     let header = &header[..header_len];
-
     let mut hasher = Sha256::new();
     hasher.update(header);
+
+    let mut found = Vec::new();
+    let mut carry = Vec::new();
+    let max_marker_len = MARKERS.iter().map(|(marker, _)| marker.len()).max().unwrap_or(1);
     let mut buffer = [0_u8; 64 * 1024];
+
+    let mut scan = |bytes: &[u8]| {
+        for (marker, label) in MARKERS {
+            if !found.contains(label) && bytes.windows(marker.len()).any(|window| window == *marker) {
+                found.push(*label);
+            }
+        }
+    };
+    scan(header);
+
     loop {
         let count = file.read(&mut buffer)?;
         if count == 0 {
             break;
         }
-        hasher.update(&buffer[..count]);
+        let chunk = &buffer[..count];
+        hasher.update(chunk);
+        let mut searchable = Vec::with_capacity(carry.len() + chunk.len());
+        searchable.extend_from_slice(&carry);
+        searchable.extend_from_slice(chunk);
+        scan(&searchable);
+        let keep = max_marker_len.saturating_sub(1).min(searchable.len());
+        carry.clear();
+        carry.extend_from_slice(&searchable[searchable.len() - keep..]);
     }
 
     let sha256 = format!("{:x}", hasher.finalize());
-    let header_hex = header
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<Vec<_>>()
-        .join(" ");
-
+    let header_hex = header.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join(" ");
     let detected_format = if header.starts_with(b"MZ") {
         "PE/DOS executable header"
     } else if header.starts_with(b"\x7fELF") {
@@ -61,11 +89,21 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         "Raw/unknown binary"
     };
 
-    let classification = match detected_format {
-        "PE/DOS executable header" | "ELF executable header" => "executable_container",
-        "ZIP archive" => "archive",
-        "Android boot image-like header" | "Android Sparse image" => "firmware_image",
-        _ => "unclassified",
+    let has_da_marker = found.iter().any(|marker| {
+        matches!(*marker, "MTK_DOWNLOAD_AGENT" | "MTK_AllInOne_DA" | "DA_PL_NO_CERT" | "MTK_DA_V5" | "XFLASH")
+    });
+    let has_preloader_marker = found.contains(&"Preloader");
+    let classification = if has_da_marker {
+        "possible_download_agent_marker"
+    } else if has_preloader_marker {
+        "possible_preloader_marker"
+    } else {
+        match detected_format {
+            "PE/DOS executable header" | "ELF executable header" => "executable_container",
+            "ZIP archive" => "archive",
+            "Android boot image-like header" | "Android Sparse image" => "firmware_image",
+            _ => "unclassified",
+        }
     };
 
     Ok(ArtifactReport {
@@ -74,8 +112,8 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
         header_hex,
         detected_format,
         classification,
-        platform_markers: Vec::new(),
-        compatibility: "Não determinada: cabeçalho e hash não comprovam DA, HWCODE, autenticação ou compatibilidade XT2055-2.",
+        platform_markers: found,
+        compatibility: "Marcadores textuais são indícios, não validação estrutural. Não comprovam DA, HWCODE, autenticação ou compatibilidade XT2055-2.",
     })
 }
 
@@ -87,25 +125,42 @@ mod tests {
         time::{SystemTime, UNIX_EPOCH},
     };
 
+    fn temp_file(contents: &[u8]) -> std::path::PathBuf {
+        let unique = SystemTime::now().duration_since(UNIX_EPOCH).expect("clock").as_nanos();
+        let path = std::env::temp_dir().join(format!("xt2055-artifact-{unique}.bin"));
+        fs::write(&path, contents).expect("write fixture");
+        path
+    }
+
     #[test]
     fn hashes_and_classifies_a_candidate_without_executing_it() {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!("xt2055-artifact-{unique}.bin"));
-        fs::write(&path, b"MZcandidate").expect("write fixture");
-
+        let path = temp_file(b"MZcandidate");
         let report = inspect_artifact(&path).expect("inspect fixture");
         fs::remove_file(path).expect("remove fixture");
-
         assert_eq!(report.file_size, 11);
         assert_eq!(report.detected_format, "PE/DOS executable header");
         assert_eq!(report.classification, "executable_container");
-        assert_eq!(
-            report.sha256,
-            "28524564edda1b108470ea68cd2b6a5d56fd4f5c401aa1d236c141a7a6d5831d"
-        );
-        assert!(report.compatibility.contains("Não determinada"));
+        assert_eq!(report.sha256, "28524564edda1b108470ea68cd2b6a5d56fd4f5c401aa1d236c141a7a6d5831d");
+    }
+
+    #[test]
+    fn detects_da_marker_across_read_chunk_boundary() {
+        let mut contents = vec![b'A'; 64 + 65_530];
+        contents.extend_from_slice(b"MTK_AllInOne_DA");
+        let path = temp_file(&contents);
+        let report = inspect_artifact(&path).expect("inspect fixture");
+        fs::remove_file(path).expect("remove fixture");
+        assert_eq!(report.classification, "possible_download_agent_marker");
+        assert!(report.platform_markers.contains(&"MTK_AllInOne_DA"));
+    }
+
+    #[test]
+    fn rejects_files_above_the_inspection_limit() {
+        let path = temp_file(&[]);
+        let file = std::fs::OpenOptions::new().write(true).open(&path).expect("open fixture");
+        file.set_len(128 * 1024 * 1024 + 1).expect("extend fixture");
+        let result = inspect_artifact(&path);
+        fs::remove_file(path).expect("remove fixture");
+        assert!(result.is_err());
     }
 }
