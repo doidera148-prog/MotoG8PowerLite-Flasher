@@ -147,7 +147,8 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         candidate_ports,
         !identified_devices.is_empty(),
         port_open_failures,
-        handshake_failures + handshake_rejections,
+        handshake_failures,
+        handshake_rejections,
         protocol_timeouts,
         protocol_failures,
     );
@@ -170,6 +171,7 @@ fn classify_probe_status(
     has_identified_device: bool,
     port_open_failures: usize,
     handshake_failures: usize,
+    handshake_rejections: usize,
     protocol_timeouts: usize,
     protocol_failures: usize,
 ) -> PreloaderProbeStatus {
@@ -179,6 +181,7 @@ fn classify_probe_status(
 
     let failure_kinds = usize::from(port_open_failures > 0)
         + usize::from(handshake_failures > 0)
+        + usize::from(handshake_rejections > 0)
         + usize::from(protocol_timeouts > 0)
         + usize::from(protocol_failures > 0);
     if failure_kinds > 1 || (has_identified_device && failure_kinds > 0) {
@@ -189,6 +192,8 @@ fn classify_probe_status(
         PreloaderProbeStatus::PortOpenFailed
     } else if handshake_failures > 0 {
         PreloaderProbeStatus::HandshakeFailed
+    } else if handshake_rejections > 0 {
+        PreloaderProbeStatus::HandshakeRejected
     } else if protocol_timeouts > 0 {
         PreloaderProbeStatus::ProtocolTimeout
     } else {
@@ -416,19 +421,19 @@ mod tests {
     #[test]
     fn probe_status_distinguishes_enumeration_outcomes() {
         assert_eq!(
-            classify_probe_status(0, false, 0, 0, 0, 0),
+            classify_probe_status(0, false, 0, 0, 0, 0, 0),
             PreloaderProbeStatus::NoCandidatePorts
         );
         assert_eq!(
-            classify_probe_status(1, false, 1, 0, 0, 0),
+            classify_probe_status(1, false, 1, 0, 0, 0, 0),
             PreloaderProbeStatus::PortOpenFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 1, 0, 0),
+            classify_probe_status(1, false, 0, 1, 0, 0, 0),
             PreloaderProbeStatus::HandshakeFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 0, 1),
+            classify_probe_status(1, false, 0, 0, 0, 0, 1),
             PreloaderProbeStatus::ProtocolFailed
         );
         assert_eq!(
@@ -436,8 +441,12 @@ mod tests {
             PreloaderProbeStatus::HandshakeFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 1, 0),
+            classify_probe_status(1, false, 0, 0, 0, 1, 0),
             PreloaderProbeStatus::ProtocolTimeout
+        );
+        assert_eq!(
+            classify_probe_status(1, false, 0, 0, 1, 0, 0),
+            PreloaderProbeStatus::HandshakeRejected
         );
         assert_eq!(
             classify_io_error(
@@ -456,15 +465,15 @@ mod tests {
             ProbeError::HandshakeRejected
         );
         assert_eq!(
-            classify_probe_status(1, true, 0, 0, 0, 0),
+            classify_probe_status(1, true, 0, 0, 0, 0, 0),
             PreloaderProbeStatus::Identified
         );
         assert_eq!(
-            classify_probe_status(2, true, 1, 0, 0, 0),
+            classify_probe_status(2, true, 1, 0, 0, 0, 0),
             PreloaderProbeStatus::MixedResults
         );
         assert_eq!(
-            classify_probe_status(2, false, 1, 1, 0, 0),
+            classify_probe_status(2, false, 1, 1, 0, 0, 0),
             PreloaderProbeStatus::MixedResults
         );
     }
