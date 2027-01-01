@@ -87,7 +87,6 @@ struct DeviceSummary {
 #[derive(Serialize)]
 struct MediaTekUsbEndpointSummary {
     address: u8,
-    attributes: u8,
     transfer_type: &'static str,
     direction: &'static str,
     max_packet_size: u16,
@@ -376,8 +375,7 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
                                 .into_iter()
                                 .map(|endpoint: MediaTekUsbEndpoint| MediaTekUsbEndpointSummary {
                                     address: endpoint.address,
-                                    attributes: endpoint.attributes,
-                                    transfer_type: match endpoint.attributes & 0x03 {
+                                    transfer_type: match endpoint.transfer_type {
                                         0 => "control",
                                         1 => "isochronous",
                                         2 => "bulk",
