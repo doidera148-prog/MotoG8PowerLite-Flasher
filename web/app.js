@@ -70,7 +70,10 @@ function renderMediaTekUsb(report) {
       `IF ${item.interface_number}/${item.alternate_setting} · classe ${item.class_code.toString(16).padStart(2, "0")} · subclasse ${item.subclass_code.toString(16).padStart(2, "0")} · protocolo ${item.protocol_code.toString(16).padStart(2, "0")}`
     );
     const warnings = (device.descriptor_warnings ?? []).map((warning) => `Aviso: ${warning}`);
-    detail.textContent = [identityBoundary, stage, ...interfaces, ...warnings].join(" · ");
+    const session = device.session_state === "not_attempted"
+      ? "Sessão de protocolo: não iniciada — nenhum handshake, DA ou autenticação foi executado"
+      : "Estado de sessão desconhecido";
+    detail.textContent = [identityBoundary, stage, session, ...interfaces, ...warnings].join(" · ");
     list.append(term, detail);
   }
   mediatekUsbResult.replaceChildren(list);
