@@ -119,6 +119,7 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
     timing.textContent = `BROM candidato: primeira amostra ${firstSeen}; última ${lastSeen}; intervalo observado ${span}; desconexões ${report.brom_disconnect_events}. Preloader após BROM: ${preloaderAfter}.`;
     const classificationLabels = {
       no_brom_candidate_observed: "Nenhum candidato BROM observado",
+      preloader_without_brom_candidate: "Preloader observado sem candidato BROM",
       brom_candidate_then_preloader: "Candidato BROM → Preloader observado",
       brom_candidate_then_disconnect: "Candidato BROM → desconexão",
       brom_disconnect_then_reappeared: "Candidato BROM → desconexão → candidato BROM novamente",
