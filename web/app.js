@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 
 const $ = (id) => document.getElementById(id);
 function log(message) {
@@ -8,6 +9,9 @@ function log(message) {
   el.scrollTop = el.scrollHeight;
 }
 function errorText(error) { return error instanceof Error ? error.message : String(error); }
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
 
 async function refreshUsb() {
   $("devices").textContent = "Consultando barramento USB…";
@@ -30,9 +34,6 @@ async function refreshUsb() {
     log(`Falha na leitura USB: ${errorText(e)}`);
   }
 }
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
 async function runDoctor() {
   $("doctor").textContent = "Verificando instalação…";
   try {
@@ -48,20 +49,25 @@ async function runDoctor() {
     }
   } catch (e) { $("doctor").textContent = errorText(e); log(errorText(e)); }
 }
-$("refresh-usb").addEventListener("click", refreshUsb);
-$("run-doctor").addEventListener("click", runDoctor);
-$("firmware-file").addEventListener("change", async (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
+async function selectFirmware() {
+  const selected = await open({
+    multiple: false,
+    filters: [{ name: "Firmware / arquivos de pacote", extensions: ["zip", "bin", "img", "xml", "txt", "scatter"] }]
+  });
+  if (!selected || Array.isArray(selected)) return;
   $("firmware").textContent = "Calculando SHA-256…";
   try {
-    const info = await invoke("inspect_firmware", { path: file.path });
-    $("firmware").innerHTML = `<strong>${escapeHtml(file.name)}</strong><small>${info.size_bytes.toLocaleString("pt-BR")} bytes · SHA-256</small><small style="overflow-wrap:anywhere">${escapeHtml(info.sha256)}</small><p class="warn">${escapeHtml(info.warning)}</p>`;
-    log(`Firmware inspecionado: ${file.name}; SHA-256 calculado.`);
+    const info = await invoke("inspect_firmware", { path: selected });
+    const fileName = selected.split(/[\\/]/).pop();
+    $("firmware").innerHTML = `<strong>${escapeHtml(fileName)}</strong><small>${info.size_bytes.toLocaleString("pt-BR")} bytes · SHA-256</small><small style="overflow-wrap:anywhere">${escapeHtml(info.sha256)}</small><p class="warn">${escapeHtml(info.warning)}</p>`;
+    log(`Firmware inspecionado: ${fileName}; SHA-256 calculado.`);
   } catch (e) {
-    $("firmware").textContent = "Não foi possível acessar o caminho do arquivo. " + errorText(e);
+    $("firmware").textContent = "Não foi possível acessar o arquivo. " + errorText(e);
     log("Falha ao inspecionar firmware: " + errorText(e));
   }
-});
+}
+$("refresh-usb").addEventListener("click", refreshUsb);
+$("run-doctor").addEventListener("click", runDoctor);
+$("firmware-file").addEventListener("click", (event) => { event.preventDefault(); selectFirmware(); });
 invoke("app_info").then(info => { $("version").textContent = "v" + info.version + " · DEB"; }).catch(() => {});
 refreshUsb();

@@ -1,6 +1,7 @@
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path, process::Command};
+use tauri::Manager;
 
 #[derive(Serialize)]
 struct UsbDevice {
@@ -51,12 +52,10 @@ fn list_usb_devices() -> Result<Vec<UsbDevice>, String> {
 }
 
 #[tauri::command]
-fn run_doctor() -> Doctor {
-    let result = Command::new("python3")
-        .arg("app/adapter/mtkclient_adapter.py")
-        .arg("doctor")
-        .output();
-    match result {
+fn run_doctor(app: tauri::AppHandle) -> Doctor {
+    let adapter = app.path().resource_dir().map(|p| p.join("mtkclient_adapter.py"));
+    let adapter = adapter.filter(|p| p.is_file()).unwrap_or_else(|| Path::new("app/adapter/mtkclient_adapter.py").to_path_buf());
+    match Command::new("python3").arg(adapter).arg("doctor").output() {
         Ok(out) => Doctor {
             python_available: true,
             adapter_exit_code: out.status.code(),
@@ -75,7 +74,7 @@ fn inspect_firmware(path: String) -> Result<FirmwareInfo, String> {
     let bytes = fs::read(p).map_err(|e| e.to_string())?;
     let hash = hex::encode(Sha256::digest(&bytes));
     let extension = p.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
-    let warning = if ["zip", "xml", "scatter", "txt"].contains(&extension.as_str()) {
+    let warning = if ["zip", "bin", "img", "xml", "txt"].contains(&extension.as_str()) {
         "Arquivo identificado pelo tipo. Ainda é necessário validar pacote, modelo, partições e origem antes de qualquer gravação.".to_string()
     } else {
         "Formato não reconhecido como pacote de firmware comum. Nenhuma gravação foi iniciada.".to_string()
@@ -97,6 +96,7 @@ fn app_info() -> serde_json::Value {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![list_usb_devices, run_doctor, inspect_firmware, app_info])
         .run(tauri::generate_context!())
         .expect("erro ao executar Moto G8 Power Lite Flasher");

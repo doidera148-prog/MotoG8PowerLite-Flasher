@@ -3,25 +3,22 @@
   "productName": "Moto G8 Power Lite Flasher",
   "version": "0.1.0",
   "identifier": "br.recoverycel.motog8powerliteflasher",
-  "build": {
-    "frontendDist": "../web"
-  },
+  "build": { "frontendDist": "../web" },
   "app": {
-    "windows": [
-      {
-        "title": "Moto G8 Power Lite Flasher",
-        "width": 1080,
-        "height": 760,
-        "minWidth": 820,
-        "minHeight": 620,
-        "resizable": true
-      }
-    ],
+    "windows": [{
+      "title": "Moto G8 Power Lite Flasher",
+      "width": 1080,
+      "height": 760,
+      "minWidth": 820,
+      "minHeight": 620,
+      "resizable": true
+    }],
     "security": { "csp": "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:" }
   },
   "bundle": {
     "active": true,
     "targets": ["deb"],
+    "resources": ["../app/adapter/mtkclient_adapter.py"],
     "shortDescription": "Ferramenta de recuperação para Moto G8 Power Lite",
     "longDescription": "Diagnóstico USB e preparação de firmware para Motorola Moto G8 Power Lite XT2055-2.",
     "category": "Utility",
