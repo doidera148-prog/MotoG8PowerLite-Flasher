@@ -305,7 +305,10 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
                 }
                 if preloader_present {
                     preloader_samples += 1;
-                    if preloader_after_brom_ms.is_none() && brom_first_seen_ms.is_some() {
+                    if preloader_after_brom_ms.is_none()
+                        && !brom_present
+                        && previous.contains(&(MEDIATEK_VENDOR_ID, MT65XX_BROM_PRODUCT_ID))
+                    {
                         preloader_after_brom_ms = Some(sample_elapsed_ms);
                     }
                 }
