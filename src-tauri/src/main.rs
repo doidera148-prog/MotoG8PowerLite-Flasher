@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::path::PathBuf;
-use xt2055_diagnostics::artifact::inspect_artifact;
+use xt2055_diagnostics::artifact::{inspect_artifact, ArtifactMarkerOffset};
 use xt2055_diagnostics::firmware::{
     inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload,
     FirmwareInspectionError,
@@ -24,6 +24,7 @@ struct ArtifactSummary {
     classification: &'static str,
     artifact_kind: &'static str,
     platform_markers: Vec<&'static str>,
+    marker_offsets: Vec<ArtifactMarkerOffset>,
     compatibility: &'static str,
 }
 
@@ -487,6 +488,7 @@ async fn inspect_da_artifact(path: String) -> Result<ArtifactSummary, String> {
             classification: report.classification,
             artifact_kind: report.artifact_kind,
             platform_markers: report.platform_markers,
+            marker_offsets: report.marker_offsets,
             compatibility: report.compatibility,
         })
     })
