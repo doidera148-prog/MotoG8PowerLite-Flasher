@@ -477,6 +477,7 @@ inspectArtifactButton.addEventListener("click", async () => {
       ["SHA-256", report.sha256],
       ["Cabeçalho (hex)", report.header_hex || "Arquivo vazio"],
       ["Marcadores de plataforma", report.platform_markers.length ? report.platform_markers.join(", ") : "Nenhum marcador reconhecido"],
+      ["Offsets dos marcadores", report.marker_offsets.length ? report.marker_offsets.map(({ marker, offset }) => `${marker} @ 0x${offset.toString(16)}`).join(", ") : "Nenhum offset disponível"],
       ["Compatibilidade", report.compatibility]
     ];
     const list = document.createElement("dl");
