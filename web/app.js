@@ -110,7 +110,13 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
   try {
     const report = await invoke("observe_mediatek_usb_window", { windowMs: 12000 });
     const summary = document.createElement("p");
-    summary.textContent = \`Janela: \${(report.elapsed_ms / 1000).toFixed(1)} s · capturas: \${report.samples} · amostras com candidato BROM: \${report.brom_candidate_samples} · Preloader: \${report.preloader_samples} · inconclusivas: \${report.inconclusive_samples}.\`;
+    summary.textContent = `Janela: ${(report.elapsed_ms / 1000).toFixed(1)} s · capturas: ${report.samples} · candidato BROM: ${report.brom_candidate_samples} amostras · Preloader: ${report.preloader_samples} · inconclusivas: ${report.inconclusive_samples}.`;
+    const timing = document.createElement("p");
+    const firstSeen = report.brom_first_seen_ms == null ? "não observado" : `+${report.brom_first_seen_ms} ms`;
+    const lastSeen = report.brom_last_seen_ms == null ? "não observado" : `+${report.brom_last_seen_ms} ms`;
+    const span = report.brom_observed_span_ms == null ? "—" : `${report.brom_observed_span_ms} ms entre primeira e última amostra`;
+    const preloaderAfter = report.preloader_after_brom_ms == null ? "não observado após BROM" : `+${report.preloader_after_brom_ms} ms`;
+    timing.textContent = `BROM candidato: primeira amostra ${firstSeen}; última ${lastSeen}; intervalo observado ${span}; desconexões ${report.brom_disconnect_events}. Preloader após BROM: ${preloaderAfter}.`;
     const boundary = document.createElement("p");
     boundary.className = "hint";
     boundary.textContent = report.brom_candidate_samples > 0
@@ -130,7 +136,7 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
       item.textContent = "Nenhuma transição de enumeração observada durante a janela.";
       list.append(item);
     }
-    mediatekUsbTimelineResult.replaceChildren(summary, boundary, list);
+    mediatekUsbTimelineResult.replaceChildren(summary, timing, boundary, list);
     mediatekUsbTimelineResult.dataset.state = report.inconclusive_samples ? "warning" : "success";
   } catch (error) {
     showError(mediatekUsbTimelineResult, String(error));
