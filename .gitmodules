@@ -1,0 +1,3 @@
+[submodule "vendor/mtkclient"]
+	path = vendor/mtkclient
+	url = https://github.com/bkerler/mtkclient.git
