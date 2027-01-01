@@ -5,7 +5,8 @@
 
 use std::io::{self, Read};
 
-pub mod artifact;\npub mod firmware;
+pub mod artifact;
+pub mod firmware;
 pub mod flashfile;
 pub mod mediatek_usb;
 pub mod preflight;
