@@ -44,7 +44,7 @@ function renderMediaTekUsb(report) {
     ? "Enumeração inconclusiva: houve falha ao ler descritores e nenhum dispositivo MediaTek pôde ser confirmado."
     : report.state === "not_detected"
       ? "Nenhum dispositivo com VID MediaTek visível nesta captura. Isso não prova ausência de BROM; energia, cabo, porta e driver podem afetar a enumeração."
-      : `${devices.length} dispositivo(s) MediaTek; candidato BROM: ${stages.boot_rom_candidate ?? 0}; Preloader exato: ${stages.preloader_observed ?? 0}; outros PIDs Preloader: ${stages.preloader_candidate ?? 0}; ambíguo: ${stages.ambiguous ?? 0}.`;
+      : `${devices.length} dispositivo(s) MediaTek; candidato BROM: ${stages.boot_rom_candidate ?? 0}; Preloader exato: ${stages.preloader_pid_matched ?? 0}; outros PIDs Preloader: ${stages.preloader_candidate ?? 0}; ambíguo: ${stages.ambiguous ?? 0}.`;
 
   const historyEntry = `${new Date().toLocaleTimeString("pt-BR")} — ${summary}`;
   mediatekUsbHistory.unshift(historyEntry);
@@ -64,8 +64,8 @@ function renderMediaTekUsb(report) {
     term.textContent = `USB ${device.vendor_id.toUpperCase()}:${device.product_id.toUpperCase()}`;
     const stage = device.stage === "boot_rom_candidate"
       ? "Candidato a BROM pelo VID/PID 0E8D:0003 (relato comunitário específico MT6765/XT2055-2; não confirma estágio, identidade nem sessão ativa)"
-      : device.stage === "preloader_observed"
-        ? "Preloader observado (PID 0E8D:2000)"
+      : device.stage === "preloader_pid_matched"
+        ? "PID 0E8D:2000 correspondente ao Preloader (handshake não confirmado)"
         : device.stage === "preloader_candidate"
           ? "PID candidato Preloader (lista pública MTKClient; requer confirmação no aparelho)"
           : "MediaTek observado; estágio não confirmado";
@@ -124,8 +124,8 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
     timing.textContent = `BROM candidato: primeira amostra ${firstSeen}; última ${lastSeen}; intervalo observado ${span}; desconexões ${report.brom_disconnect_events}. Preloader após BROM: ${preloaderAfter}.`;
     const classificationLabels = {
       no_brom_candidate_observed: "Nenhum candidato BROM observado",
-      preloader_without_brom_candidate: "Preloader observado sem candidato BROM",
-      brom_candidate_then_preloader: "Candidato BROM → Preloader observado",
+      preloader_without_brom_candidate: "PID candidato Preloader sem candidato BROM observado",
+      brom_candidate_then_preloader: "Candidato BROM → PID Preloader observado",
       brom_candidate_then_disconnect: "Candidato BROM → desconexão",
       brom_disconnect_then_reappeared: "Candidato BROM → desconexão → candidato BROM novamente",
       brom_candidate_observed_no_transition: "Candidato BROM observado; sem transição posterior"
