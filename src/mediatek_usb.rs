@@ -224,8 +224,8 @@ mod tests {
     use super::{
         build_observation, classify_observation_state, classify_stage,
         collect_configuration_interfaces, collect_readable_device_descriptors,
-        MediaTekUsbInterface, MediaTekUsbObservationState,
-        MediaTekUsbSessionState, MediaTekUsbStage, UsbDeviceDescriptor,
+        MediaTekUsbInterface, MediaTekUsbObservationState, MediaTekUsbSessionState,
+        MediaTekUsbStage, UsbDeviceDescriptor,
     };
 
     #[test]
