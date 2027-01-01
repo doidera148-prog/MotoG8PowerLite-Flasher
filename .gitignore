@@ -1,5 +1,5 @@
-/node_modules
-/src-tauri/target
 /dist
-/runtime
+/.package-stage
+/__pycache__/
+*.py[cod]
 *.deb
