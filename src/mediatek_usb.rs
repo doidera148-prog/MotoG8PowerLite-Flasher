@@ -316,6 +316,7 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
     let mut brom_first_seen_ms = None;
     let mut brom_last_seen_ms = None;
     let mut brom_disconnect_events = 0;
+    let mut brom_seen = false;
     let mut preloader_after_brom_ms = None;
 
     while Instant::now() < deadline {
@@ -347,13 +348,13 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
                     brom_candidate_samples += 1;
                     brom_first_seen_ms.get_or_insert(sample_elapsed_ms);
                     brom_last_seen_ms = Some(sample_elapsed_ms);
+                    brom_seen = true;
                 }
                 if preloader_present {
                     preloader_samples += 1;
-                    if preloader_after_brom_ms.is_none()
-                        && !brom_present
-                        && previous.contains(&(MEDIATEK_VENDOR_ID, MT65XX_BROM_PRODUCT_ID))
-                    {
+                    // Keep the BROM observation across empty/intermediate USB samples.
+                    // A transient disconnect must not erase an already observed stage.
+                    if preloader_after_brom_ms.is_none() && brom_seen && !brom_present {
                         preloader_after_brom_ms = Some(sample_elapsed_ms);
                     }
                 }
