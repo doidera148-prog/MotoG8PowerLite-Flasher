@@ -18,7 +18,8 @@ Upstream source links:
 
 `src/mediatek_preloader.rs` implements:
 - USB serial candidate discovery for VID/PID `0E8D:2000`, plus the additional Preloader candidate PIDs listed by MTKClient (`2001`, `201D`, `20FF`, `3000`, `6000`).
-- Passive interface and endpoint descriptor inventory (endpoint address, attributes, maximum packet size, interval) to support future transport selection without opening the USB device or sending transfers.
+- Passive interface and endpoint descriptor inventory (endpoint address, transfer direction/type, attributes, maximum packet size, interval).
+- Per-interface detection of a possible bulk IN + bulk OUT pair. This is only a transport candidate heuristic; it does not claim an interface or send USB transfers.
 - The Preloader synchronization bytes `A0 0A 50 05` and their expected complementary responses.
 - Read-only `GET_HW_CODE` (`0xFD`) and `GET_HW_SW_VER` (`0xFC`).
 - Bounded reads that tolerate short timeout gaps rather than assuming every serial read returns the requested length.
