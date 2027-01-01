@@ -492,14 +492,14 @@ inspectDaContainerButton.addEventListener("click", async () => {
   const path = artifactPath.value.trim();
   if (!path) return showError(daContainerResult, "Selecione primeiro um arquivo DA.");
   inspectDaContainerButton.disabled = true;
-  daContainerResult.textContent = "Validando entradas DADA, tabela de seções e limites do arquivo…";
+  daContainerResult.textContent = "Inspecionando estrutura DADA, tabela de seções e limites do arquivo…";
   try {
     const report = await invoke("inspect_da_container", { path });
     const rows = [
       ["Tamanho", formatBytes(report.file_size)],
       ["HWCODEs correspondentes", report.matched_hw_codes.map(code => `0x${code.toString(16).padStart(4, "0")}`).join(", ")],
-      ["Entradas compatíveis", report.entries.length],
-      ["Validação de assinatura", report.signature_validation],
+      ["Entradas com HWCODE permitido", report.entries.length],
+      ["Verificação criptográfica da assinatura", report.signature_validation],
       ["Compatibilidade do dispositivo", report.device_compatibility],
       ["Artefato executado", report.artifact_executed ? "Sim" : "Não"]
     ];
