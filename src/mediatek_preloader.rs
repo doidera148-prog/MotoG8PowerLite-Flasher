@@ -43,6 +43,7 @@ pub enum PreloaderProbeStatus {
     HandshakeRejected,
     ProtocolTimeout,
     ProtocolFailed,
+    IoFailed,
     MixedResults,
 }
 
@@ -56,6 +57,7 @@ pub struct PreloaderProbeReport {
     pub handshake_rejections: usize,
     pub protocol_timeouts: usize,
     pub protocol_failures: usize,
+    pub io_failures: usize,
     pub warnings: Vec<String>,
 }
 
@@ -77,6 +79,7 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
                 handshake_rejections: 0,
                 protocol_timeouts: 0,
                 protocol_failures: 0,
+                io_failures: 0,
                 warnings: vec!["Não foi possível enumerar portas seriais USB.".to_owned()],
             };
         }
@@ -101,6 +104,7 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
     let mut handshake_rejections = 0;
     let mut protocol_timeouts = 0;
     let mut protocol_failures = 0;
+    let mut io_failures = 0;
 
     for candidate in candidates {
         match probe_port(&candidate.port_name) {
@@ -140,6 +144,13 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
                         .to_owned(),
                 );
             }
+            Err(ProbeError::Io) => {
+                io_failures += 1;
+                warnings.push(
+                    "A comunicação serial foi interrompida por uma falha de I/O; isso não confirma rejeição do protocolo."
+                        .to_owned(),
+                );
+            }
         }
     }
 
@@ -151,6 +162,7 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         handshake_rejections,
         protocol_timeouts,
         protocol_failures,
+        io_failures,
     );
 
     PreloaderProbeReport {
@@ -162,6 +174,7 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         handshake_rejections,
         protocol_timeouts,
         protocol_failures,
+        io_failures,
         warnings,
     }
 }
@@ -174,6 +187,7 @@ fn classify_probe_status(
     handshake_rejections: usize,
     protocol_timeouts: usize,
     protocol_failures: usize,
+    io_failures: usize,
 ) -> PreloaderProbeStatus {
     if candidate_ports == 0 {
         return PreloaderProbeStatus::NoCandidatePorts;
@@ -183,7 +197,8 @@ fn classify_probe_status(
         + usize::from(handshake_failures > 0)
         + usize::from(handshake_rejections > 0)
         + usize::from(protocol_timeouts > 0)
-        + usize::from(protocol_failures > 0);
+        + usize::from(protocol_failures > 0)
+        + usize::from(io_failures > 0);
     if failure_kinds > 1 || (has_identified_device && failure_kinds > 0) {
         PreloaderProbeStatus::MixedResults
     } else if has_identified_device {
@@ -196,8 +211,10 @@ fn classify_probe_status(
         PreloaderProbeStatus::HandshakeRejected
     } else if protocol_timeouts > 0 {
         PreloaderProbeStatus::ProtocolTimeout
-    } else {
+    } else if protocol_failures > 0 {
         PreloaderProbeStatus::ProtocolFailed
+    } else {
+        PreloaderProbeStatus::IoFailed
     }
 }
 
@@ -216,13 +233,18 @@ enum ProbeError {
     HandshakeRejected,
     ProtocolTimeout,
     Protocol,
+    Io,
 }
 
-fn classify_io_error(error: std::io::Error, timeout: ProbeError, rejected: ProbeError) -> ProbeError {
+fn classify_io_error(
+    error: std::io::Error,
+    timeout: ProbeError,
+    rejected: ProbeError,
+) -> ProbeError {
     match error.kind() {
         std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => timeout,
         std::io::ErrorKind::InvalidData => rejected,
-        _ => rejected,
+        _ => ProbeError::Io,
     }
 }
 
@@ -423,27 +445,27 @@ mod tests {
     #[test]
     fn probe_status_distinguishes_enumeration_outcomes() {
         assert_eq!(
-            classify_probe_status(0, false, 0, 0, 0, 0, 0),
+            classify_probe_status(0, false, 0, 0, 0, 0, 0, 0),
             PreloaderProbeStatus::NoCandidatePorts
         );
         assert_eq!(
-            classify_probe_status(1, false, 1, 0, 0, 0, 0),
+            classify_probe_status(1, false, 1, 0, 0, 0, 0, 0),
             PreloaderProbeStatus::PortOpenFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 1, 0, 0, 0),
+            classify_probe_status(1, false, 0, 1, 0, 0, 0, 0),
             PreloaderProbeStatus::HandshakeFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 0, 0, 1),
+            classify_probe_status(1, false, 0, 0, 0, 0, 1, 0),
             PreloaderProbeStatus::ProtocolFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 0, 1, 0),
+            classify_probe_status(1, false, 0, 0, 0, 1, 0, 0),
             PreloaderProbeStatus::ProtocolTimeout
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 1, 0, 0),
+            classify_probe_status(1, false, 0, 0, 1, 0, 0, 0),
             PreloaderProbeStatus::HandshakeRejected
         );
         assert_eq!(
@@ -463,15 +485,27 @@ mod tests {
             ProbeError::HandshakeRejected
         );
         assert_eq!(
-            classify_probe_status(1, true, 0, 0, 0, 0, 0),
+            classify_io_error(
+                std::io::Error::from(std::io::ErrorKind::BrokenPipe),
+                ProbeError::HandshakeTimeout,
+                ProbeError::HandshakeRejected,
+            ),
+            ProbeError::Io
+        );
+        assert_eq!(
+            classify_probe_status(1, false, 0, 0, 0, 0, 0, 1),
+            PreloaderProbeStatus::IoFailed
+        );
+        assert_eq!(
+            classify_probe_status(1, true, 0, 0, 0, 0, 0, 0),
             PreloaderProbeStatus::Identified
         );
         assert_eq!(
-            classify_probe_status(2, true, 1, 0, 0, 0, 0),
+            classify_probe_status(2, true, 1, 0, 0, 0, 0, 0),
             PreloaderProbeStatus::MixedResults
         );
         assert_eq!(
-            classify_probe_status(2, false, 1, 1, 0, 0, 0),
+            classify_probe_status(2, false, 1, 1, 0, 0, 0, 0),
             PreloaderProbeStatus::MixedResults
         );
     }
@@ -554,6 +588,37 @@ mod tests {
         .expect("partial reads should be accumulated");
 
         assert_eq!(response, [0x10, 0x20, 0x30, 0x40]);
+    }
+
+    struct InterruptedOnceReader {
+        interrupted: bool,
+    }
+
+    impl std::io::Read for InterruptedOnceReader {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            if !self.interrupted {
+                self.interrupted = true;
+                return Err(std::io::Error::from(std::io::ErrorKind::Interrupted));
+            }
+            if buffer.is_empty() {
+                return Ok(0);
+            }
+            buffer[0] = 0x7b;
+            Ok(1)
+        }
+    }
+
+    #[test]
+    fn read_exact_with_deadline_retries_interrupted_reads() {
+        let mut reader = InterruptedOnceReader { interrupted: false };
+        let mut response = [0_u8; 1];
+        super::read_exact_with_deadline(
+            &mut reader,
+            &mut response,
+            std::time::Duration::from_millis(50),
+        )
+        .expect("interrupted reads should be retried");
+        assert_eq!(response, [0x7b]);
     }
 
     struct DelayedReader {
