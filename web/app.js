@@ -121,6 +121,7 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
       no_brom_candidate_observed: "Nenhum candidato BROM observado",
       brom_candidate_then_preloader: "Candidato BROM → Preloader observado",
       brom_candidate_then_disconnect: "Candidato BROM → desconexão",
+      brom_disconnect_then_reappeared: "Candidato BROM → desconexão → candidato BROM novamente",
       brom_candidate_observed_no_transition: "Candidato BROM observado; sem transição posterior"
     };
     const classification = document.createElement("p");
