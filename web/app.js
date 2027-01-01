@@ -116,6 +116,11 @@ function renderFirmware(report) {
     ["Scatter", report.scatter_project ?? "Não encontrado"],
     ["Plataforma", report.scatter_platform ?? "Não declarada"],
     ["Armazenamento", report.scatter_storage ?? "Não declarado"],
+    ["Flashfile XML", report.flashfile_root ?? "Não encontrado"],
+    ["Elementos no Flashfile", report.flashfile_element_count ?? 0],
+    ["Operações declaradas no XML", (report.flashfile_operations ?? []).join(", ") || "Nenhuma identificada"],
+    ["Referências do Flashfile presentes", report.flashfile_files_present ?? 0],
+    ["Referências do Flashfile ausentes", report.flashfile_files_missing ?? 0],
     ["Partições inventariadas", report.scatter_partitions],
     ["Imagens referenciadas presentes", report.downloadable_images_present],
     ["Imagens referenciadas ausentes", report.downloadable_images_missing],
@@ -143,6 +148,36 @@ function renderFirmware(report) {
       collisionList.append(item);
     }
     content.push(heading, note, collisionList);
+  }
+  if (Array.isArray(report.flashfile_references) && report.flashfile_references.length > 0) {
+    const heading = document.createElement("h3");
+    heading.textContent = "Referências declaradas no Flashfile XML";
+    const note = document.createElement("p");
+    note.textContent = "Metadados XML inventariados sem interpretar ou executar comandos. Presença significa apenas correspondência exata com uma entrada não-diretório do ZIP.";
+    const table = document.createElement("table");
+    const header = document.createElement("tr");
+    for (const label of ["Elemento", "Operação declarada", "Partição", "Arquivo", "Disponibilidade"]) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      header.append(cell);
+    }
+    const thead = document.createElement("thead");
+    thead.append(header);
+    const tbody = document.createElement("tbody");
+    for (const reference of report.flashfile_references) {
+      const row = document.createElement("tr");
+      const values = [reference.element, reference.operation ?? "—", reference.partition ?? "—", reference.file ?? "—",
+        reference.file_present === true ? "Presente" : reference.file_present === false ? "Ausente" : "Sem arquivo"];
+      for (const value of values) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        row.append(cell);
+      }
+      tbody.append(row);
+    }
+    table.append(thead, tbody);
+    content.push(heading, note, table);
   }
   if (Array.isArray(report.scatter_file_references) && report.scatter_file_references.length > 0) {
     const heading = document.createElement("h3");
