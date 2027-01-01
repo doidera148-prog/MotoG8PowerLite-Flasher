@@ -1,5 +1,6 @@
 use serde::Serialize;
-use std::path::PathBuf;\nuse xt2055_diagnostics::artifact::inspect_artifact;
+use std::path::PathBuf;
+use xt2055_diagnostics::artifact::inspect_artifact;
 use xt2055_diagnostics::firmware::{
     inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload,
     FirmwareInspectionError,
