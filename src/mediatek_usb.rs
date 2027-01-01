@@ -123,17 +123,12 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
             });
         let (interfaces, descriptor_warnings) = collect_configuration_interfaces(configurations);
 
-        observations.push(MediaTekUsbDevice {
-            vendor_id: readable.descriptor.vendor_id,
-            product_id: readable.descriptor.product_id,
-            stage: classify_stage(
-                readable.descriptor.vendor_id,
-                readable.descriptor.product_id,
-            ),
-            session_state: MediaTekUsbSessionState::NotAttempted,
+        observations.push(build_observation(
+            readable.descriptor.vendor_id,
+            readable.descriptor.product_id,
             interfaces,
             descriptor_warnings,
-        });
+        ));
     }
 
     let state = classify_observation_state(observations.len(), collection.warnings.len());
@@ -196,6 +191,22 @@ fn collect_configuration_interfaces(
     (interfaces, warnings)
 }
 
+fn build_observation(
+    vendor_id: u16,
+    product_id: u16,
+    interfaces: Vec<MediaTekUsbInterface>,
+    descriptor_warnings: Vec<String>,
+) -> MediaTekUsbDevice {
+    MediaTekUsbDevice {
+        vendor_id,
+        product_id,
+        stage: classify_stage(vendor_id, product_id),
+        session_state: MediaTekUsbSessionState::NotAttempted,
+        interfaces,
+        descriptor_warnings,
+    }
+}
+
 fn classify_stage(vendor_id: u16, product_id: u16) -> MediaTekUsbStage {
     if vendor_id != MEDIATEK_VENDOR_ID {
         MediaTekUsbStage::Ambiguous
@@ -211,8 +222,9 @@ fn classify_stage(vendor_id: u16, product_id: u16) -> MediaTekUsbStage {
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_observation_state, classify_stage, collect_configuration_interfaces,
-        collect_readable_device_descriptors, MediaTekUsbInterface, MediaTekUsbObservationState,
+        build_observation, classify_observation_state, classify_stage,
+        collect_configuration_interfaces, collect_readable_device_descriptors,
+        MediaTekUsbInterface, MediaTekUsbObservationState,
         MediaTekUsbSessionState, MediaTekUsbStage, UsbDeviceDescriptor,
     };
 
@@ -277,11 +289,20 @@ mod tests {
     }
 
     #[test]
-    fn passive_usb_stage_never_implies_an_active_protocol_session() {
-        // The discovery layer has no handshake operation; every observation starts
-        // with the session explicitly marked as not attempted.
-        let session = MediaTekUsbSessionState::NotAttempted;
-        assert_eq!(session, MediaTekUsbSessionState::NotAttempted);
+    fn every_passive_observation_starts_without_an_active_protocol_session() {
+        for (product_id, expected_stage) in [
+            (0x0003, MediaTekUsbStage::BootRomCandidate),
+            (0x2000, MediaTekUsbStage::PreloaderObserved),
+            (0x2001, MediaTekUsbStage::Ambiguous),
+        ] {
+            let observation = build_observation(0x0e8d, product_id, Vec::new(), Vec::new());
+
+            assert_eq!(observation.stage, expected_stage);
+            assert_eq!(
+                observation.session_state,
+                MediaTekUsbSessionState::NotAttempted
+            );
+        }
     }
 
     #[test]
