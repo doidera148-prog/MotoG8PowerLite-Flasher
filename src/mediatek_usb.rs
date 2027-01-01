@@ -11,7 +11,7 @@ const MT65XX_PRELOADER_PRODUCT_ID: u16 = 0x2000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaTekUsbStage {
-    BootRomObserved,
+    BootRomCandidate,
     PreloaderObserved,
     Ambiguous,
 }
@@ -187,7 +187,7 @@ fn collect_configuration_interfaces(
 
 fn classify_stage(product_id: u16) -> MediaTekUsbStage {
     if product_id == MT65XX_BROM_PRODUCT_ID {
-        MediaTekUsbStage::BootRomObserved
+        MediaTekUsbStage::BootRomCandidate
     } else if product_id == MT65XX_PRELOADER_PRODUCT_ID {
         MediaTekUsbStage::PreloaderObserved
     } else {
@@ -225,8 +225,8 @@ mod tests {
     }
 
     #[test]
-    fn device_reported_brom_and_documented_preloader_pids_are_classified() {
-        assert_eq!(classify_stage(0x0003), MediaTekUsbStage::BootRomObserved);
+    fn community_reported_brom_pid_is_only_a_candidate_and_preloader_pid_is_classified() {
+        assert_eq!(classify_stage(0x0003), MediaTekUsbStage::BootRomCandidate);
         assert_eq!(classify_stage(0x2000), MediaTekUsbStage::PreloaderObserved);
         // Unmapped MediaTek product IDs deliberately remain ambiguous.
         assert_eq!(classify_stage(0x2001), MediaTekUsbStage::Ambiguous);
@@ -240,10 +240,10 @@ mod tests {
         assert_eq!(
             stages,
             vec![
-                MediaTekUsbStage::BootRomObserved,
+                MediaTekUsbStage::BootRomCandidate,
                 MediaTekUsbStage::PreloaderObserved,
                 MediaTekUsbStage::Ambiguous,
-                MediaTekUsbStage::BootRomObserved,
+                MediaTekUsbStage::BootRomCandidate,
             ]
         );
         assert_eq!(
