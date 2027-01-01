@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   upstream:
-    name: Verify pinned MTKClient source
+    name: Verify pinned MTKClient and read-only adapter
     runs-on: ubuntu-latest
     steps:
       - name: Check out project and pinned submodule
@@ -26,7 +26,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Verify exact upstream revision
+      - name: Verify exact upstream revision and license
         shell: bash
         run: |
           test -f vendor/mtkclient/pyproject.toml
@@ -34,5 +34,9 @@ jobs:
           test "$(git -C vendor/mtkclient rev-parse HEAD)" = "f591dcffa90684ea6e6973c373dd06a8a0a5c640"
           grep -q "GNU GENERAL PUBLIC LICENSE" vendor/mtkclient/LICENSE
 
-      - name: Compile upstream Python sources
-        run: python -m compileall -q vendor/mtkclient/mtkclient vendor/mtkclient/Tools
+      - name: Compile upstream and adapter Python sources
+        run: |
+          python -m compileall -q vendor/mtkclient/mtkclient vendor/mtkclient/Tools app/adapter
+
+      - name: Test adapter contract
+        run: python -m unittest discover -s app/adapter/tests -v

@@ -1,33 +1,39 @@
 # Auditoria de integração do MTKClient
 
-## Resultado da auditoria da revisão fixada
+## Revisão e licença
 
 - Upstream: https://github.com/bkerler/mtkclient
-- Revisão: `f591dcffa90684ea6e6973c373dd06a8a0a5c640`
-- Versão declarada em `pyproject.toml`: 2.1.4
+- Revisão fixada: `f591dcffa90684ea6e6973c373dd06a8a0a5c640`
+- Versão declarada: 2.1.4
 - Licença: GPL-3.0
-- Entry points publicados: `mtk`, `stage2`, `da_parser`, `brom_to_offs` e GUI `mtk_gui`.
-- Dependências declaradas incluem PyUSB, PyCryptodome, Colorama, PySide6, PySerial e mfusepy.
-- O upstream documenta diferenças de instalação entre Linux, Windows e macOS; Windows requer driver MediaTek e UsbDk conforme o README upstream.
+- O upstream é uma aplicação Python com CLI e GUI PySide6; não é uma biblioteca Rust nativa.
 
-## Achados que afetam a integração
+## Riscos e decisões
 
-1. O motor não é uma biblioteca Rust: é uma aplicação Python empacotável via PEP 517/Hatchling.
-2. O submódulo é a escolha correta para manter o upstream integral e sua autoria; não copiar arquivos soltos nem manter forks locais sem necessidade.
-3. A GUI original é PySide6. O projeto pode manter Tauri como shell, mas não deve iniciar uma segunda GUI Qt dentro da janela Tauri.
-4. O upstream expõe operações de leitura, escrita, erase, acesso à memória, payloads e rotinas de exploração. A existência dessas funções no motor não significa que todas devam ser expostas pela UI.
-5. A documentação upstream inclui exemplos de bypass de SLA/DAA/SBC e exploração. O aplicativo não deve automatizar nem expor esses caminhos.
-6. A compatibilidade do MTKClient com a família MT6765 não demonstra, isoladamente, compatibilidade com o XT2055-2, sua revisão de placa, preloader ou firmware.
+1. O upstream contém funcionalidades com efeitos no dispositivo. A integração não deve expor uma passagem arbitrária de argumentos da UI para a CLI.
+2. A GUI PySide6 não será iniciada dentro da janela Tauri; Tauri continua sendo a única shell gráfica.
+3. O submódulo é tratado como código upstream imutável. Customizações ficam em `app/`.
+4. A instalação Python é isolada em virtualenv; não se mistura com dependências Rust.
+5. Presença de pacote/dependências não prova comunicação com BROM/Preloader nem compatibilidade específica do XT2055-2.
 
-## Contrato de integração
+## Adaptador implementado
 
-- Manter o MTKClient imutável como submódulo em uma revisão auditada.
-- Instalar em ambiente virtual isolado, usando o `pyproject.toml` upstream; não misturar dependências Python com o runtime Rust.
-- Tauri deve falar com um adaptador local de escopo estreito, usando mensagens estruturadas, timeouts, cancelamento e logs redigidos.
-- Não aceitar comandos arbitrários do frontend, shell strings ou nomes de operações sem enumeração.
-- A primeira integração funcional deve limitar-se a inventário de versão/dependências e diagnóstico USB passivo. Nenhum comando do motor que faça handshake, carregue DA/payload, acesse memória ou altere o dispositivo será invocado automaticamente.
-- Qualquer operação futura que altere dados exige validação específica do aparelho/firmware, confirmação explícita e salvaguardas separadas.
+`app/adapter/mtkclient_adapter.py` oferece somente `doctor`, com JSON versionado. Ele consulta metadados da distribuição Python e presença de módulos via `importlib.util.find_spec`.
 
-## Validação automatizada
+Garantias verificáveis:
+- Operação permitida enumerada: somente `doctor`.
+- Não usa subprocess, shell, rede, USB, serial ou APIs internas do MTKClient.
+- Não importa módulos do motor.
+- Não envia bytes ao dispositivo nem invoca operações de memória/partição.
+- Retorna `device_io_performed: false` e limitações explícitas.
+- Exit code 0 somente quando a versão esperada e todas as dependências listadas estão presentes; caso contrário, exit code 2.
 
-O workflow `.github/workflows/mtkclient-upstream.yml` verifica que o submódulo foi inicializado na revisão exata, que a licença está presente e que os fontes Python compilam sintaticamente. Isso não equivale a executar o motor, validar dependências nativas ou provar compatibilidade física.
+A lista de dependências é um diagnóstico de presença de módulos, não uma prova de compatibilidade de driver ou funcionamento.
+
+## Testes
+
+Testes unitários verificam modo read-only, distribuição ausente e versão divergente. O workflow também compila os fontes upstream e o adaptador.
+
+## Próximo limite técnico
+
+A integração seguinte deverá definir protocolo IPC com esquema versionado, timeout e cancelamento antes de adicionar qualquer acesso ao dispositivo. Inventário USB passivo deve ser uma capacidade separada do diagnóstico de pacote, sem handshake ou carregamento de DA.
