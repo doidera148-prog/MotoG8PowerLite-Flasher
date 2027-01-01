@@ -285,8 +285,8 @@ fn read_exact_with_deadline(
 #[cfg(test)]
 mod tests {
     use super::{
-        is_supported_preloader_serial_id, parse_hw_sw_version_response,
-        EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
+        is_supported_preloader_serial_id, parse_hw_sw_version_response, EXPECTED_MT6765_HW_CODE,
+        MEDIATEK_VID, PRELOADER_PID,
     };
 
     #[test]
