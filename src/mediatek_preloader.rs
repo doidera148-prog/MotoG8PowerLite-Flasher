@@ -393,7 +393,9 @@ fn read_exact_with_deadline<R: std::io::Read + ?Sized>(
             Err(error)
                 if matches!(
                     error.kind(),
-                    std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+                    std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::Interrupted
                 ) => {}
             Err(error) => return Err(error),
         }
