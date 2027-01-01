@@ -8,6 +8,7 @@
 //! GET_HW_CODE (0xFD). It does not query MEID/SOC-ID, upload or jump to a DA,
 //! access arbitrary memory, negotiate authentication, or write device storage.
 
+use serde::Serialize;
 use serialport::{SerialPort, SerialPortType};
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
@@ -20,13 +21,13 @@ const IO_TIMEOUT: Duration = Duration::from_millis(80);
 const CMD_GET_HW_CODE: u8 = 0xfd;
 const EXPECTED_MT6765_HW_CODE: u16 = 0x0766;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PreloaderIdentity {
     pub hw_code: u16,
     pub matches_mt6765: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PreloaderProbeReport {
     pub candidate_ports: usize,
     pub identified_devices: Vec<PreloaderIdentity>,
