@@ -119,3 +119,22 @@ The GUI export uses the schema identifier `motog8powerlite-flasher/mediatek-inte
 ### Automated export contract tests
 
 The JSON export contract is tested with Node's built-in `node:test` runner (`npm test`). Tests pin the schema/version and XT2055-2 target, require exactly eight documented gates, constrain gate statuses, assert that active transport and device writes remain disabled, and verify the explicit privacy-exclusion declarations. These tests validate the local report structure only; they do not validate Motorola authorization or firmware authenticity.
+
+
+## New device-specific community evidence — 2022/2024
+
+Two public repair logs for the exact XT2055-2 / `blackjack_64` family add useful implementation evidence, but remain community reports rather than Motorola authorization:
+
+- A 2022 MT6765 / HWCODE 0x0766 report identifies USB 0E8D:0003, reads a `blackjack_64` preloader, names a generic `MTK_AllInOne_DA.bin`, reports successful DA synchronization, identifies eMMC, and reads the partition table.
+- A September 2024 report identifies the same model/platform and reports successful DA initialization and eMMC/partition discovery using a commercial service tool. Its log describes a different security configuration and an authentication-bypass claim; that claim is explicitly **not** treated as an implementation recipe or authorization evidence.
+
+The reports do not establish that either DA is Motorola-approved, that the artifacts are redistributable, or that the Software Fix/RSA uses the same DA. The different reported security flags also show why the application must not hardcode a single SLA/DAA state from a forum log. Security state and handshake behavior must be established by an authorized, device-specific contract.
+
+References:
+- GSM-Forum XT2055-2 / MT6765 DA initialization report: https://forum.gsmhosting.com/vbb/f970/post-here-all-successfully-repaired-phones-ultimate-multi-tool-3307413/index512.html
+- HostingUnlock XT2055-2 service-tool report: https://hostingunlock.com/threads/frp-moto-g8-power-lite-xt2055-2-cuenta-google-nueva-seguridad-unlockto.73729/
+
+Engineering consequence:
+- We now have community evidence that a DA can be initialized and eMMC/partition metadata read on this target family.
+- This is sufficient to refine the research checklist and test fixtures, **not** to implement an active transport or select a DA.
+- Keep DA provenance, authentication authorization, and exact Motorola Software Fix compatibility as separate unresolved gates.
