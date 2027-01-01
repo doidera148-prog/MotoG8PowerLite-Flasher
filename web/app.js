@@ -117,6 +117,14 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
     const span = report.brom_observed_span_ms == null ? "—" : `${report.brom_observed_span_ms} ms entre primeira e última amostra`;
     const preloaderAfter = report.preloader_after_brom_ms == null ? "não observado após BROM" : `+${report.preloader_after_brom_ms} ms`;
     timing.textContent = `BROM candidato: primeira amostra ${firstSeen}; última ${lastSeen}; intervalo observado ${span}; desconexões ${report.brom_disconnect_events}. Preloader após BROM: ${preloaderAfter}.`;
+    const classificationLabels = {
+      no_brom_candidate_observed: "Nenhum candidato BROM observado",
+      brom_candidate_then_preloader: "Candidato BROM → Preloader observado",
+      brom_candidate_then_disconnect: "Candidato BROM → desconexão",
+      brom_candidate_observed_no_transition: "Candidato BROM observado; sem transição posterior"
+    };
+    const classification = document.createElement("p");
+    classification.textContent = `Classificação da sequência: ${classificationLabels[report.sequence_classification] ?? "Sequência não classificada"} — ${report.sequence_note ?? "Sem observação adicional."}`;
     const boundary = document.createElement("p");
     boundary.className = "hint";
     boundary.textContent = report.brom_candidate_samples > 0
@@ -136,7 +144,7 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
       item.textContent = "Nenhuma transição de enumeração observada durante a janela.";
       list.append(item);
     }
-    mediatekUsbTimelineResult.replaceChildren(summary, timing, boundary, list);
+    mediatekUsbTimelineResult.replaceChildren(summary, timing, classification, boundary, list);
     mediatekUsbTimelineResult.dataset.state = report.inconclusive_samples ? "warning" : "success";
   } catch (error) {
     showError(mediatekUsbTimelineResult, String(error));
