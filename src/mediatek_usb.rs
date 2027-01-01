@@ -4,6 +4,9 @@
 //! control/bulk transfer, or reads a USB serial-number string.
 
 use rusb::{Context, UsbContext};
+use std::collections::BTreeSet;
+use std::thread;
+use std::time::{Duration, Instant};
 
 const MEDIATEK_VENDOR_ID: u16 = 0x0e8d;
 const MT65XX_BROM_PRODUCT_ID: u16 = 0x0003;
@@ -217,6 +220,103 @@ fn classify_stage(vendor_id: u16, product_id: u16) -> MediaTekUsbStage {
     } else {
         MediaTekUsbStage::Ambiguous
     }
+}
+
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MediaTekUsbHotplugEvent {
+    pub elapsed_ms: u64,
+    pub connected: Vec<(u16, u16)>,
+    pub disconnected: Vec<(u16, u16)>,
+    pub present: Vec<(u16, u16)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MediaTekUsbTimeline {
+    pub elapsed_ms: u64,
+    pub samples: usize,
+    pub brom_candidate_samples: usize,
+    pub preloader_samples: usize,
+    pub inconclusive_samples: usize,
+    pub events: Vec<MediaTekUsbHotplugEvent>,
+}
+
+/// Observe USB enumeration for a bounded window. This only lists descriptors;
+/// it never opens devices, claims interfaces, reads serials, or sends transfers.
+pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeline, String> {
+    const SAMPLE_INTERVAL: Duration = Duration::from_millis(80);
+    const MAX_WINDOW: Duration = Duration::from_secs(15);
+
+    if window < Duration::from_secs(1) || window > MAX_WINDOW {
+        return Err("A janela de observação deve ficar entre 1 e 15 segundos.".to_owned());
+    }
+
+    let started = Instant::now();
+    let deadline = started + window;
+    let mut previous = BTreeSet::new();
+    let mut events = Vec::new();
+    let mut samples = 0;
+    let mut brom_candidate_samples = 0;
+    let mut preloader_samples = 0;
+    let mut inconclusive_samples = 0;
+
+    while Instant::now() < deadline {
+        match discover_mediatek_usb_devices() {
+            Ok(discovery) => {
+                samples += 1;
+                if discovery.state == MediaTekUsbObservationState::Inconclusive {
+                    inconclusive_samples += 1;
+                }
+
+                let current: BTreeSet<(u16, u16)> = discovery
+                    .devices
+                    .iter()
+                    .map(|device| (device.vendor_id, device.product_id))
+                    .collect();
+
+                if discovery.devices.iter().any(|device| {
+                    device.stage == MediaTekUsbStage::BootRomCandidate
+                }) {
+                    brom_candidate_samples += 1;
+                }
+                if discovery.devices.iter().any(|device| {
+                    device.stage == MediaTekUsbStage::PreloaderObserved
+                }) {
+                    preloader_samples += 1;
+                }
+
+                if current != previous {
+                    let connected = current.difference(&previous).copied().collect();
+                    let disconnected = previous.difference(&current).copied().collect();
+                    events.push(MediaTekUsbHotplugEvent {
+                        elapsed_ms: started.elapsed().as_millis() as u64,
+                        connected,
+                        disconnected,
+                        present: current.iter().copied().collect(),
+                    });
+                    previous = current;
+                }
+            }
+            Err(_) => {
+                inconclusive_samples += 1;
+            }
+        }
+
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        thread::sleep(SAMPLE_INTERVAL.min(remaining));
+    }
+
+    Ok(MediaTekUsbTimeline {
+        elapsed_ms: started.elapsed().as_millis() as u64,
+        samples,
+        brom_candidate_samples,
+        preloader_samples,
+        inconclusive_samples,
+        events,
+    })
 }
 
 #[cfg(test)]
