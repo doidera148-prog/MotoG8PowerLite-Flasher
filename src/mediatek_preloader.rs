@@ -250,7 +250,7 @@ fn parse_hw_sw_version_response(response: &[u8; 9]) -> Result<(u16, u16, u16), s
 
 /// Read the requested byte count while tolerating short timeout gaps, as the
 /// upstream serial transport does. A single overall deadline bounds the probe.
-fn read_exact_with_deadline<R: std::io::Read>(
+fn read_exact_with_deadline<R: std::io::Read + ?Sized>(
     port: &mut R,
     buffer: &mut [u8],
     timeout: Duration,
