@@ -244,14 +244,18 @@ fn build_observation(
 
 /// Return true only when an interface exposes both bulk directions.
 pub fn interface_has_bulk_in_out_pair(interface: &MediaTekUsbInterface) -> bool {
-    let has_bulk_in = interface
-        .endpoints
-        .iter()
-        .any(|endpoint| endpoint.attributes & 0x03 == 0x02 && endpoint.address & 0x80 != 0);
-    let has_bulk_out = interface
-        .endpoints
-        .iter()
-        .any(|endpoint| endpoint.attributes & 0x03 == 0x02 && endpoint.address & 0x80 == 0);
+    let has_bulk_in = interface.endpoints.iter().any(|endpoint| {
+        endpoint.attributes & 0x03 == 0x02
+            && endpoint.address & 0x0f != 0
+            && endpoint.address & 0x70 == 0
+            && endpoint.address & 0x80 != 0
+    });
+    let has_bulk_out = interface.endpoints.iter().any(|endpoint| {
+        endpoint.attributes & 0x03 == 0x02
+            && endpoint.address & 0x0f != 0
+            && endpoint.address & 0x70 == 0
+            && endpoint.address & 0x80 == 0
+    });
 
     has_bulk_in && has_bulk_out
 }
@@ -453,6 +457,18 @@ mod tests {
             max_packet_size: 16,
             interval: 1,
         };
+        let endpoint_zero_in = MediaTekUsbEndpoint {
+            address: 0x80,
+            attributes: 0x02,
+            max_packet_size: 64,
+            interval: 0,
+        };
+        let endpoint_zero_out = MediaTekUsbEndpoint {
+            address: 0x00,
+            attributes: 0x02,
+            max_packet_size: 64,
+            interval: 0,
+        };
 
         assert!(interface_has_bulk_in_out_pair(&interface(vec![
             bulk_in.clone(),
@@ -464,6 +480,12 @@ mod tests {
         assert!(!interface_has_bulk_in_out_pair(&interface(vec![
             bulk_in,
             interrupt_in,
+        ])));
+        // Endpoint zero is reserved for control transfers and is not a valid
+        // bulk endpoint even if malformed descriptor attributes claim otherwise.
+        assert!(!interface_has_bulk_in_out_pair(&interface(vec![
+            endpoint_zero_in,
+            endpoint_zero_out,
         ])));
     }
 
