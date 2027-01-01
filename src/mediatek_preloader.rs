@@ -157,12 +157,14 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
     let status = classify_probe_status(
         candidate_ports,
         !identified_devices.is_empty(),
-        port_open_failures,
-        handshake_failures,
-        handshake_rejections,
-        protocol_timeouts,
-        protocol_failures,
-        io_failures,
+        &ProbeFailureCounts {
+            port_open: port_open_failures,
+            handshake_timeout: handshake_failures,
+            handshake_rejected: handshake_rejections,
+            protocol_timeout: protocol_timeouts,
+            protocol: protocol_failures,
+            io: io_failures,
+        },
     );
 
     PreloaderProbeReport {
@@ -179,39 +181,44 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+struct ProbeFailureCounts {
+    port_open: usize,
+    handshake_timeout: usize,
+    handshake_rejected: usize,
+    protocol_timeout: usize,
+    protocol: usize,
+    io: usize,
+}
+
 fn classify_probe_status(
     candidate_ports: usize,
     has_identified_device: bool,
-    port_open_failures: usize,
-    handshake_failures: usize,
-    handshake_rejections: usize,
-    protocol_timeouts: usize,
-    protocol_failures: usize,
-    io_failures: usize,
+    failures: &ProbeFailureCounts,
 ) -> PreloaderProbeStatus {
     if candidate_ports == 0 {
         return PreloaderProbeStatus::NoCandidatePorts;
     }
 
-    let failure_kinds = usize::from(port_open_failures > 0)
-        + usize::from(handshake_failures > 0)
-        + usize::from(handshake_rejections > 0)
-        + usize::from(protocol_timeouts > 0)
-        + usize::from(protocol_failures > 0)
-        + usize::from(io_failures > 0);
+    let failure_kinds = usize::from(failures.port_open > 0)
+        + usize::from(failures.handshake_timeout > 0)
+        + usize::from(failures.handshake_rejected > 0)
+        + usize::from(failures.protocol_timeout > 0)
+        + usize::from(failures.protocol > 0)
+        + usize::from(failures.io > 0);
     if failure_kinds > 1 || (has_identified_device && failure_kinds > 0) {
         PreloaderProbeStatus::MixedResults
     } else if has_identified_device {
         PreloaderProbeStatus::Identified
-    } else if port_open_failures > 0 {
+    } else if failures.port_open > 0 {
         PreloaderProbeStatus::PortOpenFailed
-    } else if handshake_failures > 0 {
+    } else if failures.handshake_timeout > 0 {
         PreloaderProbeStatus::HandshakeFailed
-    } else if handshake_rejections > 0 {
+    } else if failures.handshake_rejected > 0 {
         PreloaderProbeStatus::HandshakeRejected
-    } else if protocol_timeouts > 0 {
+    } else if failures.protocol_timeout > 0 {
         PreloaderProbeStatus::ProtocolTimeout
-    } else if protocol_failures > 0 {
+    } else if failures.protocol > 0 {
         PreloaderProbeStatus::ProtocolFailed
     } else {
         PreloaderProbeStatus::IoFailed
@@ -441,34 +448,34 @@ fn read_exact_with_deadline<R: std::io::Read + ?Sized>(
 mod tests {
     use super::{
         classify_io_error, classify_probe_status, is_supported_preloader_serial_id,
-        parse_hw_code_response, parse_hw_sw_version_response, PreloaderProbeStatus, ProbeError,
+        parse_hw_code_response, parse_hw_sw_version_response, PreloaderProbeStatus, ProbeError, ProbeFailureCounts,
         CMD_GET_HW_CODE, EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
     };
 
     #[test]
     fn probe_status_distinguishes_enumeration_outcomes() {
         assert_eq!(
-            classify_probe_status(0, false, 0, 0, 0, 0, 0, 0),
+            classify_probe_status(0, false, &ProbeFailureCounts::default()),
             PreloaderProbeStatus::NoCandidatePorts
         );
         assert_eq!(
-            classify_probe_status(1, false, 1, 0, 0, 0, 0, 0),
+            classify_probe_status(1, false, &ProbeFailureCounts { port_open: 1, ..Default::default() }),
             PreloaderProbeStatus::PortOpenFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 1, 0, 0, 0, 0),
+            classify_probe_status(1, false, &ProbeFailureCounts { handshake_timeout: 1, ..Default::default() }),
             PreloaderProbeStatus::HandshakeFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 0, 0, 1, 0),
+            classify_probe_status(1, false, &ProbeFailureCounts { protocol: 1, ..Default::default() }),
             PreloaderProbeStatus::ProtocolFailed
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 0, 1, 0, 0),
+            classify_probe_status(1, false, &ProbeFailureCounts { protocol_timeout: 1, ..Default::default() }),
             PreloaderProbeStatus::ProtocolTimeout
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 1, 0, 0, 0),
+            classify_probe_status(1, false, &ProbeFailureCounts { handshake_rejected: 1, ..Default::default() }),
             PreloaderProbeStatus::HandshakeRejected
         );
         assert_eq!(
@@ -496,19 +503,19 @@ mod tests {
             ProbeError::Io
         );
         assert_eq!(
-            classify_probe_status(1, false, 0, 0, 0, 0, 0, 1),
+            classify_probe_status(1, false, &ProbeFailureCounts { io: 1, ..Default::default() }),
             PreloaderProbeStatus::IoFailed
         );
         assert_eq!(
-            classify_probe_status(1, true, 0, 0, 0, 0, 0, 0),
+            classify_probe_status(1, true, &ProbeFailureCounts::default()),
             PreloaderProbeStatus::Identified
         );
         assert_eq!(
-            classify_probe_status(2, true, 1, 0, 0, 0, 0, 0),
+            classify_probe_status(2, true, &ProbeFailureCounts { port_open: 1, ..Default::default() }),
             PreloaderProbeStatus::MixedResults
         );
         assert_eq!(
-            classify_probe_status(2, false, 1, 1, 0, 0, 0, 0),
+            classify_probe_status(2, false, &ProbeFailureCounts { port_open: 1, handshake_timeout: 1, ..Default::default() }),
             PreloaderProbeStatus::MixedResults
         );
     }
