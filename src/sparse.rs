@@ -193,7 +193,7 @@ fn discard_exact<R: Read>(reader: &mut R, mut remaining: u64) -> Result<(), Spar
     Ok(())
 }
 
-/// Parse an Android Sparse v1.0 stream without expanding or retaining its payload.
+/// Parse an Android Sparse v1.x stream without expanding or retaining its payload.
 ///
 /// Reading through EOF also allows a ZIP entry reader to validate its CRC.
 pub fn inspect_sparse<R: Read>(reader: &mut R) -> Result<SparseImageReport, SparseParseError> {
@@ -216,7 +216,7 @@ pub fn inspect_sparse<R: Read>(reader: &mut R) -> Result<SparseImageReport, Spar
     let total_chunks = read_u32(&header, 20);
     let header_checksum = read_u32(&header, 24);
 
-    if major_version != 1 || minor_version > 0 {
+    if major_version != 1 {
         return Err(SparseParseError::UnsupportedVersion);
     }
     if file_header_size < FILE_HEADER_MIN
@@ -409,6 +409,25 @@ mod tests {
             second,
         );
         assert_eq!(combined, sequential);
+    }
+
+    #[test]
+    fn accepts_higher_minor_version_with_compatible_headers() {
+        let mut image = sparse(&[(0xcac3, 1, Vec::new())], 1);
+        image[6..8].copy_from_slice(&1_u16.to_le_bytes());
+        let report = inspect_sparse(&mut Cursor::new(image)).expect("compatible v1 minor version");
+        assert_eq!(report.major_version, 1);
+        assert_eq!(report.minor_version, 1);
+    }
+
+    #[test]
+    fn rejects_unsupported_major_version() {
+        let mut image = sparse(&[(0xcac3, 1, Vec::new())], 1);
+        image[4..6].copy_from_slice(&2_u16.to_le_bytes());
+        assert_eq!(
+            inspect_sparse(&mut Cursor::new(image)),
+            Err(SparseParseError::UnsupportedVersion)
+        );
     }
 
     #[test]
