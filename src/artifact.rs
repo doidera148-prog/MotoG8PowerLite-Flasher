@@ -243,6 +243,10 @@ mod tests {
         assert_eq!(report.classification, "possible_download_agent_marker");
         assert!(report.platform_markers.contains(&"MTK_AllInOne_DA"));
         assert_eq!(report.marker_offsets[0].offset, (64 + 65_530) as u64);
+        assert!(!report.hwcode_verified);
+        assert!(!report.device_compatibility_verified);
+        assert!(!report.service_authorization_verified);
+        assert!(!report.artifact_executed);
     }
 
     #[test]
