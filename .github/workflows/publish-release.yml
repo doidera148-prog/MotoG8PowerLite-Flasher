@@ -1,0 +1,55 @@
+name: Publish Debian release
+
+on:
+  workflow_run:
+    workflows: ["Linux Debian package"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-release-v2.1.4
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_branch == 'main' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download tested Debian package
+        uses: actions/download-artifact@v4
+        with:
+          name: moto-g8-power-lite-flasher-debian13-amd64
+          path: dist
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Verify release payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB="dist/moto-g8-power-lite-flasher-2.1.4-amd64.deb"
+          test -s "$DEB"
+          dpkg-deb --field "$DEB" Package Version Architecture
+          test "$(dpkg-deb --field "$DEB" Package)" = "moto-g8-power-lite-flasher"
+          test "$(dpkg-deb --field "$DEB" Version)" = "2.1.4-1"
+          test "$(dpkg-deb --field "$DEB" Architecture)" = "amd64"
+          sha256sum "$DEB" | tee dist/SHA256SUMS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.1.4
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
+          name: Moto G8 Power Lite Flasher v2.1.4
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            dist/moto-g8-power-lite-flasher-2.1.4-amd64.deb
+            dist/SHA256SUMS
