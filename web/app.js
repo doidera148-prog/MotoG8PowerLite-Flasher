@@ -42,7 +42,7 @@ function renderMediaTekUsb(report) {
     ? "Enumeração inconclusiva: houve falha ao ler descritores e nenhum dispositivo MediaTek pôde ser confirmado."
     : report.state === "not_detected"
       ? "Nenhum dispositivo com VID MediaTek visível nesta captura. Isso não prova ausência de BROM; energia, cabo, porta e driver podem afetar a enumeração."
-      : `${devices.length} dispositivo(s) MediaTek; BROM: ${stages.boot_rom_observed ?? 0}; Preloader: ${stages.preloader_observed ?? 0}; ambíguo: ${stages.ambiguous ?? 0}.`;
+      : `${devices.length} dispositivo(s) MediaTek; candidato BROM: ${stages.boot_rom_candidate ?? 0}; Preloader: ${stages.preloader_observed ?? 0}; ambíguo: ${stages.ambiguous ?? 0}.`;
 
   const historyEntry = `${new Date().toLocaleTimeString("pt-BR")} — ${summary}`;
   mediatekUsbHistory.unshift(historyEntry);
@@ -60,8 +60,8 @@ function renderMediaTekUsb(report) {
     const term = document.createElement("dt");
     const detail = document.createElement("dd");
     term.textContent = `USB ${device.vendor_id.toUpperCase()}:${device.product_id.toUpperCase()}`;
-    const stage = device.stage === "boot_rom_observed"
-      ? "BROM observado por VID/PID 0E8D:0003 (mapeamento comunitário específico MT6765/XT2055-2; não é atestado criptográfico)"
+    const stage = device.stage === "boot_rom_candidate"
+      ? "Candidato a BROM pelo VID/PID 0E8D:0003 (relato comunitário específico MT6765/XT2055-2; não confirma estágio, identidade nem sessão ativa)"
       : device.stage === "preloader_observed"
         ? "Preloader observado (PID 0E8D:2000 documentado no AOSP)"
         : "MediaTek observado; estágio não confirmado";
