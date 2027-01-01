@@ -174,7 +174,7 @@ identifyPreloaderButton.addEventListener("click", async () => {
       ...(report.warnings ?? []).map((warning) => `Aviso: ${warning}`),
       "Escopo: handshake Preloader e GET_HW_CODE somente. Nenhum MEID/SOC-ID, DA, autenticação, memória ou partição foi acessado."
     ];
-    target.textContent = lines.join("\\n");
+    target.textContent = lines.join("\n");
     target.dataset.state = report.identified_devices.length ? "success" : "warning";
   } catch (error) {
     showError(target, String(error));
