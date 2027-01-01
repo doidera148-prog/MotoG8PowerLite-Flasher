@@ -179,6 +179,7 @@ identifyPreloaderButton.addEventListener("click", async () => {
       handshake_rejected: "O dispositivo rejeitou a sequência de handshake",
       protocol_timeout: "Handshake aceito, mas a resposta de identificação expirou",
       protocol_failed: "Handshake concluído, mas resposta de identificação inválida",
+      io_failed: "Falha de comunicação serial durante o handshake ou identificação",
       mixed_results: "Resultado misto: algumas portas responderam e outras falharam"
     };
     const lines = [
@@ -186,7 +187,7 @@ identifyPreloaderButton.addEventListener("click", async () => {
       `Portas candidatas 0E8D:2000: ${report.candidate_ports}`,
       `Identificações protocolares válidas: ${report.identified_devices.length}`,
       `Falhas ao abrir porta: ${report.port_open_failures ?? 0} · timeouts de handshake: ${report.handshake_failures ?? 0} · handshakes rejeitados: ${report.handshake_rejections ?? 0}`,
-      `Timeouts de resposta: ${report.protocol_timeouts ?? 0} · respostas protocolares inválidas: ${report.protocol_failures ?? 0}`,
+      `Timeouts de resposta: ${report.protocol_timeouts ?? 0} · respostas protocolares inválidas: ${report.protocol_failures ?? 0} · falhas de I/O: ${report.io_failures ?? 0}`,
       ...report.identified_devices.flatMap((device) => [
         `HWCODE 0x${device.hw_code.toString(16).padStart(4, "0").toUpperCase()} — ${device.matches_mt6765 ? "compatível com MT6765" : "não corresponde ao MT6765 esperado"}`,
         `HW subcode 0x${device.hw_sub_code.toString(16).padStart(4, "0").toUpperCase()} · HW version 0x${device.hw_version.toString(16).padStart(4, "0").toUpperCase()} · SW version 0x${device.sw_version.toString(16).padStart(4, "0").toUpperCase()}`
