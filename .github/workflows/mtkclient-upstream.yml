@@ -1,0 +1,38 @@
+name: MTKClient upstream integrity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream:
+    name: Verify pinned MTKClient source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project and pinned submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify exact upstream revision
+        shell: bash
+        run: |
+          test -f vendor/mtkclient/pyproject.toml
+          test -f vendor/mtkclient/LICENSE
+          test "$(git -C vendor/mtkclient rev-parse HEAD)" = "f591dcffa90684ea6e6973c373dd06a8a0a5c640"
+          grep -q "GNU GENERAL PUBLIC LICENSE" vendor/mtkclient/LICENSE
+
+      - name: Compile upstream Python sources
+        run: python -m compileall -q vendor/mtkclient/mtkclient vendor/mtkclient/Tools

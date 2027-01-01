@@ -1,43 +1,57 @@
 # MotoG8PowerLite-Flasher
 
-Aplicativo de manutenção para o Motorola Moto G8 Power Lite (XT2055-2 / MT6765), construído sobre o **MTKClient upstream**.
+Aplicativo de manutenção para Motorola Moto G8 Power Lite (XT2055-2 / MT6765), construído sobre o **MTKClient upstream integral**.
 
 ## Motor
 
-O MTKClient é incorporado integralmente como submódulo Git em `vendor/mtkclient`, sem copiar ou reimplementar seus protocolos. A revisão está fixada em:
+O MTKClient é mantido sem cópia parcial ou alterações locais como submódulo Git em `vendor/mtkclient`.
 
-- Repositório: https://github.com/bkerler/mtkclient
-- Commit: `f591dcffa90684ea6e6973c373dd06a8a0a5c640`
-- Licença upstream: GNU GPL-3.0
+- Upstream: https://github.com/bkerler/mtkclient
+- Revisão fixada: `f591dcffa90684ea6e6973c373dd06a8a0a5c640`
+- Versão declarada upstream: 2.1.4
+- Licença: GNU GPL-3.0
 
-## Obter o código
-
-Clone incluindo o submódulo:
+## Clonagem
 
 ```sh
 git clone --recurse-submodules https://github.com/doidera148-prog/MotoG8PowerLite-Flasher.git
 ```
 
-Se o repositório já foi clonado:
+Para inicializar o submódulo em clone existente:
 
 ```sh
 git submodule update --init --recursive
 ```
 
-Para conferir a revisão exata:
+## Ambiente Python do motor
+
+Consulte as instruções upstream para dependências nativas e drivers de cada sistema operacional:
+
+- [Instalação upstream](https://github.com/bkerler/mtkclient/blob/f591dcffa90684ea6e6973c373dd06a8a0a5c640/README-INSTALL.md)
+- [Uso upstream](https://github.com/bkerler/mtkclient/blob/f591dcffa90684ea6e6973c373dd06a8a0a5c640/README-USAGE.md)
+
+Em Linux, a instalação Python pode ser feita em ambiente virtual isolado:
 
 ```sh
-git -C vendor/mtkclient rev-parse HEAD
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install ./vendor/mtkclient
 ```
 
-## Direção da arquitetura
+O comando acima instala o pacote upstream e suas dependências declaradas. Não execute comandos de operação no aparelho sem validar previamente o modelo e o escopo.
 
-- MTKClient permanece como motor upstream completo; não manter uma segunda implementação de BROM, Preloader, DA, scatter ou parsers.
-- A interface gráfica será uma camada separada, com integração por adaptador/processo e protocolo IPC tipado.
-- Dependências Python e drivers serão tratados conforme os requisitos upstream.
-- A compatibilidade específica com XT2055-2/MT6765 será validada separadamente; suporte genérico a MT6765 não é prova de compatibilidade com esse modelo.
-- Operações que alteram o dispositivo exigem validação explícita de modelo, firmware, partições e autorização. Não serão executadas automaticamente pela interface.
+## Arquitetura do aplicativo
+
+- MTKClient permanece como motor completo; não duplicar protocolos, parsers, transporte ou lógica de DA.
+- Tauri/Vanilla JS será a camada de interface.
+- A integração usará adaptador local tipado, sem shell arbitrário vindo da UI.
+- A compatibilidade específica XT2055-2/MT6765 será demonstrada por testes separados; suporte genérico ao SoC não basta.
+
+A API completa do MTKClient inclui operações potencialmente destrutivas. A interface deste projeto não deve expor comandos arbitrários, escrita/erase, memória arbitrária, payloads ou rotinas de contorno de autenticação.
 
 ## Licenças
 
-O MTKClient é GPL-3.0. Seu código, avisos de copyright e licença permanecem no submódulo upstream. Distribuições que incluam ou combinem o motor devem cumprir as obrigações da GPL-3.0.
+O código upstream e seus avisos permanecem no submódulo. Distribuições do motor e de trabalhos derivados devem cumprir a GPL-3.0, inclusive disponibilização do código-fonte correspondente nos termos da licença.
+
+Consulte [docs/MTKCLIENT_INTEGRATION_AUDIT.md](docs/MTKCLIENT_INTEGRATION_AUDIT.md).
