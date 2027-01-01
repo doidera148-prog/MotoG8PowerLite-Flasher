@@ -51,9 +51,7 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
             return PreloaderProbeReport {
                 candidate_ports: 0,
                 identified_devices: Vec::new(),
-                warnings: vec![
-                    "Não foi possível enumerar portas seriais USB.".to_owned(),
-                ],
+                warnings: vec!["Não foi possível enumerar portas seriais USB.".to_owned()],
             };
         }
     };
