@@ -184,13 +184,21 @@ fn query_hw_code(port: &mut dyn SerialPort) -> Result<u16, std::io::Error> {
         ));
     }
 
-    let mut hw_code_bytes = [0_u8; 2];
-    let mut status_bytes = [0_u8; 2];
-    read_exact_with_deadline(port, &mut hw_code_bytes, Duration::from_millis(500))?;
-    read_exact_with_deadline(port, &mut status_bytes, Duration::from_millis(500))?;
+    let mut response = [0_u8; 4];
+    read_exact_with_deadline(port, &mut response, Duration::from_millis(500))?;
+    parse_hw_code_response(echo[0], &response)
+}
 
-    let hw_code = u16::from_le_bytes(hw_code_bytes);
-    let status = u16::from_le_bytes(status_bytes);
+fn parse_hw_code_response(command_echo: u8, response: &[u8; 4]) -> Result<u16, std::io::Error> {
+    if command_echo != CMD_GET_HW_CODE {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "Preloader command echo mismatch",
+        ));
+    }
+
+    let hw_code = u16::from_le_bytes([response[0], response[1]]);
+    let status = u16::from_le_bytes([response[2], response[3]]);
     if status != 0 {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
@@ -285,8 +293,9 @@ fn read_exact_with_deadline(
 #[cfg(test)]
 mod tests {
     use super::{
-        is_supported_preloader_serial_id, parse_hw_sw_version_response, EXPECTED_MT6765_HW_CODE,
-        MEDIATEK_VID, PRELOADER_PID,
+        is_supported_preloader_serial_id, parse_hw_code_response,
+        parse_hw_sw_version_response, CMD_GET_HW_CODE, EXPECTED_MT6765_HW_CODE, MEDIATEK_VID,
+        PRELOADER_PID,
     };
 
     #[test]
@@ -302,6 +311,17 @@ mod tests {
             assert!(!is_supported_preloader_serial_id(0x0e8d, product_id));
         }
         assert!(!is_supported_preloader_serial_id(0x1234, 0x2000));
+    }
+
+    #[test]
+    fn parses_hw_code_response_and_rejects_invalid_status_or_echo() {
+        let response = [0x66, 0x07, 0x00, 0x00];
+        assert_eq!(
+            parse_hw_code_response(CMD_GET_HW_CODE, &response).expect("valid HWCODE response"),
+            0x0766
+        );
+        assert!(parse_hw_code_response(0x00, &response).is_err());
+        assert!(parse_hw_code_response(CMD_GET_HW_CODE, &[0x66, 0x07, 0x01, 0x00]).is_err());
     }
 
     #[test]
