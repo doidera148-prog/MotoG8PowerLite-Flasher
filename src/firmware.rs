@@ -172,6 +172,24 @@ fn find_ascii_case_insensitive_collisions(entries: &[FirmwareEntry]) -> Vec<Vec<
     collisions
 }
 
+fn resolve_archive_references(
+    references: &[String],
+    available_files: &HashSet<&str>,
+) -> (Vec<String>, Vec<String>) {
+    let mut present = Vec::new();
+    let mut missing = Vec::new();
+
+    for reference in references {
+        if available_files.contains(reference.as_str()) {
+            present.push(reference.clone());
+        } else {
+            missing.push(reference.clone());
+        }
+    }
+
+    (present, missing)
+}
+
 fn validate_entry_name(name: &str) -> Result<(), FirmwareInspectionError> {
     if name.is_empty()
         || name.starts_with('/')
@@ -308,6 +326,12 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
         });
     }
 
+    let available_files: HashSet<&str> = entries
+        .iter()
+        .filter(|item| !item.is_directory)
+        .map(|item| item.name.as_str())
+        .collect();
+
     // Read only the manifest, through the already-open archive. Never extract it.
     let flashfile = if let Some(index) = flashfile_index {
         let mut entry = archive
@@ -329,20 +353,8 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
 
         let manifest =
             parse_flashfile_xml(&xml).map_err(FirmwareInspectionError::FlashfileParse)?;
-        let available_files: HashSet<&str> = entries
-            .iter()
-            .filter(|item| !item.is_directory)
-            .map(|item| item.name.as_str())
-            .collect();
-        let mut present_files = Vec::new();
-        let mut missing_files = Vec::new();
-        for referenced in &manifest.referenced_files {
-            if available_files.contains(referenced.as_str()) {
-                present_files.push(referenced.clone());
-            } else {
-                missing_files.push(referenced.clone());
-            }
-        }
+        let (present_files, missing_files) =
+            resolve_archive_references(&manifest.referenced_files, &available_files);
 
         Some(FlashfileArchiveReport {
             manifest,
@@ -371,13 +383,6 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
             return Err(FirmwareInspectionError::ScatterTooLarge);
         }
         let manifest = parse_scatter(&text).map_err(FirmwareInspectionError::ScatterParse)?;
-        let available_files: HashSet<&str> = entries
-            .iter()
-            .filter(|item| !item.is_directory)
-            .map(|item| item.name.as_str())
-            .collect();
-        let mut present_files = Vec::new();
-        let mut missing_files = Vec::new();
         let downloadable_partitions: Vec<_> = manifest
             .partitions
             .iter()
@@ -389,6 +394,12 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
                     .map(|file_name| (partition.name.clone(), file_name.clone()))
             })
             .collect();
+        let downloadable_references: Vec<String> = downloadable_partitions
+            .iter()
+            .map(|(_, file_name)| file_name.clone())
+            .collect();
+        let (present_files, missing_files) =
+            resolve_archive_references(&downloadable_references, &available_files);
         let mut reference_counts = std::collections::HashMap::new();
         for (_, file_name) in &downloadable_partitions {
             *reference_counts.entry(file_name.clone()).or_insert(0_usize) += 1;
@@ -396,11 +407,6 @@ pub fn inspect_zip_package(path: &Path) -> Result<FirmwareInspection, FirmwareIn
         let mut partition_files = Vec::with_capacity(downloadable_partitions.len());
         for (partition_name, file_name) in downloadable_partitions {
             let present = available_files.contains(file_name.as_str());
-            if present {
-                present_files.push(file_name.clone());
-            } else {
-                missing_files.push(file_name.clone());
-            }
             partition_files.push(ScatterPartitionFile {
                 partition_name,
                 referenced_by_partitions: reference_counts[&file_name],
@@ -786,6 +792,22 @@ mod tests {
     #[test]
     fn flashfile_xml_limit_matches_parser_limit() {
         assert_eq!(MAX_FLASHFILE_XML_BYTES, 4 * 1024 * 1024);
+    }
+
+    #[test]
+    fn resolves_manifest_references_with_exact_case_and_preserves_order() {
+        let available = HashSet::from(["boot.img", "system.img"]);
+        let references = vec![
+            "system.img".to_owned(),
+            "Boot.img".to_owned(),
+            "boot.img".to_owned(),
+            "missing.img".to_owned(),
+        ];
+
+        let (present, missing) = resolve_archive_references(&references, &available);
+
+        assert_eq!(present, vec!["system.img", "boot.img"]);
+        assert_eq!(missing, vec!["Boot.img", "missing.img"]);
     }
 
     #[test]
