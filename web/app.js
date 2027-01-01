@@ -318,7 +318,9 @@ function renderSparse(entries) {
         ["Chunks FILL", entry.fill_chunks?.toLocaleString("pt-BR") ?? "—"],
         ["Blocos FILL", entry.fill_blocks?.toLocaleString("pt-BR") ?? "—"],
         ["Chunks DONT_CARE", entry.dont_care_chunks?.toLocaleString("pt-BR") ?? "—"],
-        ["Blocos DONT_CARE", entry.dont_care_blocks?.toLocaleString("pt-BR") ?? "—"]
+        ["Blocos DONT_CARE", entry.dont_care_blocks?.toLocaleString("pt-BR") ?? "—"],
+        ["Chunks CRC32 validados", entry.crc32_chunks_validated?.toLocaleString("pt-BR") ?? "0"],
+        ["image_checksum", entry.image_checksum_status === "valid" ? "Validado" : entry.image_checksum_status === "not_provided" ? "Não fornecido (zero)" : entry.image_checksum_status ?? "Não aplicável"]
       ];
       const list = document.createElement("dl");
       for (const [label, value] of values) {
