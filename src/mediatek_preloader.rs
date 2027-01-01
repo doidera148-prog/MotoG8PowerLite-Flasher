@@ -255,7 +255,11 @@ fn probe_port(port_name: &str) -> Result<PreloaderIdentity, ProbeError> {
         .map_err(|_| ProbeError::Open)?;
 
     perform_handshake(&mut *port).map_err(|error| {
-        classify_io_error(error, ProbeError::HandshakeTimeout, ProbeError::HandshakeRejected)
+        classify_io_error(
+            error,
+            ProbeError::HandshakeTimeout,
+            ProbeError::HandshakeRejected,
+        )
     })?;
     let hw_code = query_hw_code(&mut *port).map_err(|error| {
         classify_io_error(error, ProbeError::ProtocolTimeout, ProbeError::Protocol)
@@ -438,8 +442,7 @@ mod tests {
     use super::{
         classify_io_error, classify_probe_status, is_supported_preloader_serial_id,
         parse_hw_code_response, parse_hw_sw_version_response, PreloaderProbeStatus, ProbeError,
-        CMD_GET_HW_CODE,
-        EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
+        CMD_GET_HW_CODE, EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
     };
 
     #[test]
