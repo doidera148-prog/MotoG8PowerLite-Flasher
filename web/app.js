@@ -481,7 +481,11 @@ inspectArtifactButton.addEventListener("click", async () => {
       ["Cabeçalho (hex)", report.header_hex || "Arquivo vazio"],
       ["Marcadores de plataforma", report.platform_markers.length ? report.platform_markers.join(", ") : "Nenhum marcador reconhecido"],
       ["Offsets dos marcadores", report.marker_offsets.length ? report.marker_offsets.map(({ marker, offset }) => `${marker} @ 0x${offset.toString(16)}`).join(", ") : "Nenhum offset disponível"],
-      ["Compatibilidade", report.compatibility]
+      ["Compatibilidade", report.compatibility],
+      ["HWCODE verificado", report.hwcode_verified ? "Sim" : "Não — não verificado"],
+      ["Compatibilidade com XT2055-2 verificada", report.device_compatibility_verified ? "Sim" : "Não — não verificada"],
+      ["Autorização de serviço verificada", report.service_authorization_verified ? "Sim" : "Não — não verificada"],
+      ["Artefato executado", report.artifact_executed ? "Sim" : "Não — inspeção estática apenas"]
     ];
     const list = document.createElement("dl");
     for (const [label, value] of rows) {
