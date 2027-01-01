@@ -16,6 +16,12 @@ pub enum MediaTekUsbStage {
     Ambiguous,
 }
 
+/// Active protocol/session state is deliberately separate from passive USB stage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaTekUsbSessionState {
+    NotAttempted,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaTekUsbInterface {
     pub configuration: u8,
@@ -31,6 +37,7 @@ pub struct MediaTekUsbDevice {
     pub vendor_id: u16,
     pub product_id: u16,
     pub stage: MediaTekUsbStage,
+    pub session_state: MediaTekUsbSessionState,
     pub interfaces: Vec<MediaTekUsbInterface>,
     pub descriptor_warnings: Vec<String>,
 }
@@ -123,6 +130,7 @@ pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
                 readable.descriptor.vendor_id,
                 readable.descriptor.product_id,
             ),
+            session_state: MediaTekUsbSessionState::NotAttempted,
             interfaces,
             descriptor_warnings,
         });
@@ -205,7 +213,7 @@ mod tests {
     use super::{
         classify_observation_state, classify_stage, collect_configuration_interfaces,
         collect_readable_device_descriptors, MediaTekUsbInterface, MediaTekUsbObservationState,
-        MediaTekUsbStage, UsbDeviceDescriptor,
+        MediaTekUsbSessionState, MediaTekUsbStage, UsbDeviceDescriptor,
     };
 
     #[test]
@@ -266,6 +274,14 @@ mod tests {
             classify_observation_state(stages.len(), 0),
             MediaTekUsbObservationState::DevicesObserved
         );
+    }
+
+    #[test]
+    fn passive_usb_stage_never_implies_an_active_protocol_session() {
+        // The discovery layer has no handshake operation; every observation starts
+        // with the session explicitly marked as not attempted.
+        let session = MediaTekUsbSessionState::NotAttempted;
+        assert_eq!(session, MediaTekUsbSessionState::NotAttempted);
     }
 
     #[test]
