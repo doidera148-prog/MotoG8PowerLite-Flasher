@@ -320,7 +320,8 @@ function renderSparse(entries) {
         ["Chunks DONT_CARE", entry.dont_care_chunks?.toLocaleString("pt-BR") ?? "—"],
         ["Blocos DONT_CARE", entry.dont_care_blocks?.toLocaleString("pt-BR") ?? "—"],
         ["Chunks CRC32 validados", entry.crc32_chunks_validated?.toLocaleString("pt-BR") ?? "0"],
-        ["image_checksum", entry.image_checksum_status === "valid" ? "Validado" : entry.image_checksum_status === "not_provided" ? "Não fornecido (zero)" : entry.image_checksum_status ?? "Não aplicável"]
+        ["image_checksum", entry.image_checksum == null ? "—" : `0x${Number(entry.image_checksum).toString(16).padStart(8, "0")}`],
+        ["Status do image_checksum", entry.image_checksum_status === "valid" ? "Validado" : entry.image_checksum_status === "not_provided" ? "Não fornecido (zero)" : entry.image_checksum_status ?? "Não aplicável"]
       ];
       const list = document.createElement("dl");
       for (const [label, value] of values) {
