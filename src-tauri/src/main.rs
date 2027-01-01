@@ -369,7 +369,9 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
 
 
 fn classify_usb_sequence(timeline: &xt2055_diagnostics::mediatek_usb::MediaTekUsbTimeline) -> &'static str {
-    if timeline.brom_candidate_samples == 0 {
+    if timeline.brom_candidate_samples == 0 && timeline.preloader_samples > 0 {
+        "preloader_without_brom_candidate"
+    } else if timeline.brom_candidate_samples == 0 {
         "no_brom_candidate_observed"
     } else if timeline.preloader_after_brom_ms.is_some() {
         "brom_candidate_then_preloader"
@@ -391,6 +393,8 @@ fn classify_usb_sequence(timeline: &xt2055_diagnostics::mediatek_usb::MediaTekUs
 fn usb_sequence_note(timeline: &xt2055_diagnostics::mediatek_usb::MediaTekUsbTimeline) -> &'static str {
     if timeline.inconclusive_samples > 0 {
         "Houve amostras inconclusivas; a sequência pode estar incompleta."
+    } else if timeline.brom_candidate_samples == 0 && timeline.preloader_samples > 0 {
+        "0E8D:2000 (Preloader) foi observado, mas 0E8D:0003 (candidato BROM) não apareceu nas amostras. Isso não exclui uma janela BROM anterior ou curta demais."
     } else if timeline.brom_candidate_samples == 0 {
         "0E8D:0003 não apareceu nas amostras. Uma janela curta pode ter sido perdida entre capturas."
     } else if timeline.preloader_after_brom_ms.is_some() {
