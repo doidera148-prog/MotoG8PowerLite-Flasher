@@ -495,8 +495,11 @@ inspectArtifactButton.addEventListener("click", async () => {
       detail.textContent = String(value);
       list.append(term, detail);
     }
-    artifactResult.replaceChildren(list);
-    artifactResult.dataset.state = "success";
+    const boundary = document.createElement("p");
+    boundary.className = "hint";
+    boundary.textContent = "Inspeção estática concluída. Formato e marcadores são apenas indícios: este relatório não valida a estrutura de um DA, não confirma HWCODE ou compatibilidade com XT2055-2 e não comprova autorização de serviço.";
+    artifactResult.replaceChildren(boundary, list);
+    artifactResult.dataset.state = "warning";
   } catch (error) {
     showError(artifactResult, String(error));
   } finally {
