@@ -1,0 +1,199 @@
+//! Read-only MediaTek Preloader identification adapted from public protocol references.
+//!
+//! Protocol reference: R0rt1z2/moto-experiments (MIT), src/device.py and
+//! src/commands.py; cross-checked against bkerler/mtkclient (GPL-3.0),
+//! mtkclient/Library/Port.py.
+//!
+//! This module intentionally implements only the Preloader handshake and
+//! GET_HW_CODE (0xFD). It does not query MEID/SOC-ID, upload or jump to a DA,
+//! access arbitrary memory, negotiate authentication, or write device storage.
+
+use serialport::{SerialPort, SerialPortType};
+use std::io::{Read, Write};
+use std::time::{Duration, Instant};
+
+const MEDIATEK_VID: u16 = 0x0e8d;
+const PRELOADER_PID: u16 = 0x2000;
+const PRELOADER_BAUD: u32 = 115_200;
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_millis(350);
+const IO_TIMEOUT: Duration = Duration::from_millis(80);
+const CMD_GET_HW_CODE: u8 = 0xfd;
+const EXPECTED_MT6765_HW_CODE: u16 = 0x0766;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreloaderIdentity {
+    pub hw_code: u16,
+    pub matches_mt6765: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreloaderProbeReport {
+    pub candidate_ports: usize,
+    pub identified_devices: Vec<PreloaderIdentity>,
+    pub warnings: Vec<String>,
+}
+
+/// Find MediaTek Preloader serial ports and perform only the read-only
+/// synchronization + hardware-code query used by the referenced projects.
+///
+/// A VID/PID match is treated only as a candidate. A successful handshake and
+/// valid GET_HW_CODE response are required before returning an identity.
+pub fn identify_preloader_devices() -> PreloaderProbeReport {
+    let ports = match serialport::available_ports() {
+        Ok(ports) => ports,
+        Err(_) => {
+            return PreloaderProbeReport {
+                candidate_ports: 0,
+                identified_devices: Vec::new(),
+                warnings: vec![
+                    "Não foi possível enumerar portas seriais USB.".to_owned(),
+                ],
+            };
+        }
+    };
+
+    let candidates: Vec<_> = ports
+        .into_iter()
+        .filter(|port| {
+            matches!(
+                &port.port_type,
+                SerialPortType::UsbPort(info)
+                    if info.vid == MEDIATEK_VID && info.pid == PRELOADER_PID
+            )
+        })
+        .collect();
+
+    let candidate_ports = candidates.len();
+    let mut identified_devices = Vec::new();
+    let mut warnings = Vec::new();
+
+    for candidate in candidates {
+        match probe_port(&candidate.port_name) {
+            Ok(identity) => identified_devices.push(identity),
+            Err(ProbeError::Open) => warnings.push(
+                "Uma porta Preloader candidata não pôde ser aberta; verifique permissões e se outro programa a está utilizando."
+                    .to_owned(),
+            ),
+            Err(ProbeError::Handshake) => warnings.push(
+                "Uma porta Preloader candidata não respondeu ao handshake protocolar."
+                    .to_owned(),
+            ),
+            Err(ProbeError::Protocol) => warnings.push(
+                "Uma porta respondeu, mas a resposta de identificação Preloader foi inválida."
+                    .to_owned(),
+            ),
+        }
+    }
+
+    PreloaderProbeReport {
+        candidate_ports,
+        identified_devices,
+        warnings,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ProbeError {
+    Open,
+    Handshake,
+    Protocol,
+}
+
+fn probe_port(port_name: &str) -> Result<PreloaderIdentity, ProbeError> {
+    let mut port = serialport::new(port_name, PRELOADER_BAUD)
+        .timeout(IO_TIMEOUT)
+        .open()
+        .map_err(|_| ProbeError::Open)?;
+
+    perform_handshake(&mut *port).map_err(|_| ProbeError::Handshake)?;
+    query_hw_code(&mut *port).map_err(|_| ProbeError::Protocol)
+}
+
+fn perform_handshake(port: &mut dyn SerialPort) -> std::io::Result<()> {
+    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
+
+    loop {
+        port.write_all(&[0xa0])?;
+        let mut response = [0_u8; 1];
+
+        match port.read_exact(&mut response) {
+            Ok(()) if response[0] == 0x5f => break,
+            Ok(()) => {
+                let _ = port.clear(serialport::ClearBuffer::Input);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::TimedOut => {}
+            Err(error) => return Err(error),
+        }
+
+        if Instant::now() >= deadline {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "Preloader handshake timed out",
+            ));
+        }
+    }
+
+    for byte in [0x0a_u8, 0x50, 0x05] {
+        port.write_all(&[byte])?;
+        let mut response = [0_u8; 1];
+        port.read_exact(&mut response)?;
+        if response[0] != !byte {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Preloader handshake echo mismatch",
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn query_hw_code(port: &mut dyn SerialPort) -> Result<PreloaderIdentity, std::io::Error> {
+    port.write_all(&[CMD_GET_HW_CODE])?;
+
+    // The reference implementation consumes the command echo before the
+    // two-byte HW code and two-byte status fields.
+    let mut echo = [0_u8; 1];
+    port.read_exact(&mut echo)?;
+    if echo[0] != CMD_GET_HW_CODE {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "Preloader command echo mismatch",
+        ));
+    }
+
+    let mut hw_code_bytes = [0_u8; 2];
+    let mut status_bytes = [0_u8; 2];
+    port.read_exact(&mut hw_code_bytes)?;
+    port.read_exact(&mut status_bytes)?;
+
+    let hw_code = u16::from_le_bytes(hw_code_bytes);
+    let status = u16::from_le_bytes(status_bytes);
+    if status != 0 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "Preloader returned a non-zero status",
+        ));
+    }
+
+    Ok(PreloaderIdentity {
+        hw_code,
+        matches_mt6765: hw_code == EXPECTED_MT6765_HW_CODE,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID};
+
+    #[test]
+    fn target_preloader_usb_ids_are_scoped_to_mediatek() {
+        assert_eq!(MEDIATEK_VID, 0x0e8d);
+        assert_eq!(PRELOADER_PID, 0x2000);
+    }
+
+    #[test]
+    fn expected_hw_code_matches_mt6765() {
+        assert_eq!(EXPECTED_MT6765_HW_CODE, 0x0766);
+    }
+}
