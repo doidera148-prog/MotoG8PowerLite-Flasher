@@ -79,6 +79,12 @@ struct DeviceDescriptorCollection<T> {
 pub fn discover_mediatek_usb_devices() -> Result<MediaTekUsbDiscovery, String> {
     let context =
         Context::new().map_err(|_| "Não foi possível inicializar a enumeração USB.".to_owned())?;
+    discover_mediatek_usb_devices_with_context(&context)
+}
+
+fn discover_mediatek_usb_devices_with_context<T: UsbContext>(
+    context: &T,
+) -> Result<MediaTekUsbDiscovery, String> {
     let devices = context
         .devices()
         .map_err(|_| "Não foi possível enumerar dispositivos USB.".to_owned())?;
@@ -251,6 +257,8 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
         return Err("A janela de observação deve ficar entre 1 e 15 segundos.".to_owned());
     }
 
+    let context =
+        Context::new().map_err(|_| "Não foi possível inicializar a enumeração USB.".to_owned())?;
     let started = Instant::now();
     let deadline = started + window;
     let mut previous = BTreeSet::new();
@@ -261,7 +269,7 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
     let mut inconclusive_samples = 0;
 
     while Instant::now() < deadline {
-        match discover_mediatek_usb_devices() {
+        match discover_mediatek_usb_devices_with_context(&context) {
             Ok(discovery) => {
                 samples += 1;
                 if discovery.state == MediaTekUsbObservationState::Inconclusive {
