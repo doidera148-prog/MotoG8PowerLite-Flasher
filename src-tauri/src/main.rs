@@ -60,6 +60,7 @@ struct MediaTekUsbDeviceSummary {
     vendor_id: String,
     product_id: String,
     stage: &'static str,
+    session_state: &'static str,
     interfaces: Vec<MediaTekUsbInterfaceSummary>,
     descriptor_warnings: Vec<String>,
 }
@@ -253,6 +254,9 @@ async fn inspect_mediatek_usb() -> Result<MediaTekUsbDiscoverySummary, String> {
                         MediaTekUsbStage::BootRomCandidate => "boot_rom_candidate",
                         MediaTekUsbStage::PreloaderObserved => "preloader_observed",
                         MediaTekUsbStage::Ambiguous => "ambiguous",
+                    },
+                    session_state: match device.session_state {
+                        MediaTekUsbSessionState::NotAttempted => "not_attempted",
                     },
                     descriptor_warnings: device.descriptor_warnings,
                     interfaces: device
