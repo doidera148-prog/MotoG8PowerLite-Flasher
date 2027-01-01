@@ -126,3 +126,16 @@ Nenhuma autenticação, paywall ou controle de acesso foi contornado.
 ## Próxima etapa
 
 Obter legalmente o pacote CM2MT2/DA FILES MTK e extrair somente o artefato para análise offline. Se o arquivo for fornecido, comparar seus hashes e propriedades com qualquer DA do firmware oficial. Não implementar bypass SLA/DAA/SBC nem inferir autorização de flash a partir do nome do arquivo.
+
+
+## Classificação no inspetor offline
+
+O inspetor agora expõe `artifact_kind` separado da detecção de formato binário:
+
+- `download_agent_candidate_unverified`: marcador textual associado a DA; não valida estrutura, versão, HWCODE nem autorização.
+- `mediatek_scatter_candidate`: exige simultaneamente os marcadores textuais `- general:` e `partition_index:`. É uma heurística de identificação, não um parser completo de Scatter.
+- `authorization_file_candidate_unverified`: extensão `.auth`; não verifica assinatura, conteúdo criptográfico, validade, titularidade ou compatibilidade.
+- `preloader_candidate_unverified`: marcador textual `Preloader`; não identifica uma imagem Preloader com certeza.
+- `unknown_artifact`: nenhum dos critérios anteriores foi satisfeito.
+
+A prioridade é DA, Scatter, AUTH e Preloader, nessa ordem. O campo antigo `classification` continua descrevendo a classe geral do conteúdo; `artifact_kind` descreve o papel provável do artefato. Ambos são somente informativos. Nenhum resultado habilita transporte BROM, envio de DA ou gravação.
