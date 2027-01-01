@@ -203,11 +203,15 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
 
 #[cfg(test)]
 mod tests {
-    use super::inspect_artifact;
+    use super::{inspect_artifact, ArtifactReport};
     use std::{
         fs,
         time::{SystemTime, UNIX_EPOCH},
     };
+
+    fn assert_unverified(report: &ArtifactReport) {
+        assert_unverified(&report);
+    }
 
     fn temp_file(contents: &[u8]) -> std::path::PathBuf {
         let unique = SystemTime::now()
@@ -227,6 +231,7 @@ mod tests {
         assert_eq!(report.file_size, 11);
         assert_eq!(report.detected_format, "PE/DOS executable header");
         assert_eq!(report.classification, "executable_container");
+        assert_unverified(&report);
         assert_eq!(
             report.sha256,
             "28524564edda1b108470ea68cd2b6a5d56fd4f5c401aa1d236c141a7a6d5831d"
@@ -267,6 +272,7 @@ mod tests {
         let report = inspect_artifact(&path).expect("inspect scatter fixture");
         fs::remove_file(path).expect("remove fixture");
         assert_eq!(report.artifact_kind, "mediatek_scatter_candidate");
+        assert_unverified(&report);
     }
 
     #[test]
@@ -283,6 +289,7 @@ mod tests {
             report.artifact_kind,
             "authorization_file_candidate_unverified"
         );
+        assert_unverified(&report);
     }
 
     #[test]
@@ -298,6 +305,7 @@ mod tests {
         assert!(report.platform_markers.is_empty());
         assert!(report.marker_offsets.is_empty());
         assert_eq!(report.detected_format, "Raw/unknown binary");
+        assert_unverified(&report);
     }
 
     #[test]
