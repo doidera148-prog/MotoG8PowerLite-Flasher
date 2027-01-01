@@ -14,10 +14,20 @@ pub enum DaContainerError {
     InputTooLarge,
     NoContainerEntry,
     NoExactHardwareMatch,
-    TruncatedEntryHeader { offset: usize },
-    InvalidSectionCount { offset: usize, count: u16 },
-    TruncatedSectionTable { offset: usize },
-    InvalidSection { entry_offset: usize, section_index: usize },
+    TruncatedEntryHeader {
+        offset: usize,
+    },
+    InvalidSectionCount {
+        offset: usize,
+        count: u16,
+    },
+    TruncatedSectionTable {
+        offset: usize,
+    },
+    InvalidSection {
+        entry_offset: usize,
+        section_index: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,7 +83,8 @@ pub fn inspect_da_container_bytes(
         }
         saw_entry = true;
 
-        let header_end = offset.checked_add(ENTRY_HEADER_SIZE)
+        let header_end = offset
+            .checked_add(ENTRY_HEADER_SIZE)
             .ok_or(DaContainerError::TruncatedEntryHeader { offset })?;
         if header_end > data.len() {
             return Err(DaContainerError::TruncatedEntryHeader { offset });
@@ -87,12 +98,17 @@ pub fn inspect_da_container_bytes(
         let hw_sub_code = read_u16_le(data, offset + 4);
         let section_count = read_u16_le(data, offset + 18);
         if section_count == 0 || usize::from(section_count) > MAX_SECTIONS_PER_ENTRY {
-            return Err(DaContainerError::InvalidSectionCount { offset, count: section_count });
+            return Err(DaContainerError::InvalidSectionCount {
+                offset,
+                count: section_count,
+            });
         }
 
-        let table_size = usize::from(section_count).checked_mul(SECTION_RECORD_SIZE)
+        let table_size = usize::from(section_count)
+            .checked_mul(SECTION_RECORD_SIZE)
             .ok_or(DaContainerError::TruncatedSectionTable { offset })?;
-        let table_end = header_end.checked_add(table_size)
+        let table_end = header_end
+            .checked_add(table_size)
             .ok_or(DaContainerError::TruncatedSectionTable { offset })?;
         if table_end > data.len() {
             return Err(DaContainerError::TruncatedSectionTable { offset });
@@ -115,11 +131,22 @@ pub fn inspect_da_container_bytes(
             if file_size == 0 || payload_end > data.len() || signature_size > file_size {
                 return Err(DaContainerError::InvalidSection { entry_offset: offset, section_index });
             }
-            sections.push(DaSectionMetadata { file_offset, file_size, load_address, signature_size });
+            sections.push(DaSectionMetadata {
+                file_offset,
+                file_size,
+                load_address,
+                signature_size,
+            });
         }
 
         matched_hw_codes.push(hw_code);
-        entries.push(DaEntryMetadata { entry_offset: offset, hw_code, hw_sub_code, section_count, sections });
+        entries.push(DaEntryMetadata {
+            entry_offset: offset,
+            hw_code,
+            hw_sub_code,
+            section_count,
+            sections,
+        });
         offset += 2;
     }
 
@@ -148,7 +175,10 @@ fn read_u16_le(data: &[u8], offset: usize) -> u16 {
 
 fn read_u32_le(data: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes([
-        data[offset], data[offset + 1], data[offset + 2], data[offset + 3],
+        data[offset],
+        data[offset + 1],
+        data[offset + 2],
+        data[offset + 3],
     ])
 }
 
@@ -166,7 +196,9 @@ mod tests {
         data[24..28].copy_from_slice(&(payload.len() as u32).to_le_bytes());
         data[28..32].copy_from_slice(&0x0020_0000u32.to_le_bytes());
         let end = file_offset as usize + payload.len();
-        if data.len() < end { data.resize(end, 0); }
+        if data.len() < end {
+            data.resize(end, 0);
+        }
         data[file_offset as usize..end].copy_from_slice(payload);
         data
     }
@@ -186,40 +218,65 @@ mod tests {
     #[test]
     fn rejects_other_chip_instead_of_generic_fallback() {
         let data = fixture(0x0707, 40, b"synthetic-da-payload");
-        assert_eq!(inspect_da_container_bytes(&data, &[0x0766, 0x6765]),
-            Err(DaContainerError::NoExactHardwareMatch));
+        assert_eq!(
+            inspect_da_container_bytes(&data, &[0x0766, 0x6765]),
+            Err(DaContainerError::NoExactHardwareMatch)
+        );
     }
 
     #[test]
     fn rejects_empty_allowlist() {
-        assert_eq!(inspect_da_container_bytes(&[], &[]), Err(DaContainerError::EmptyAllowlist));
+        assert_eq!(
+            inspect_da_container_bytes(&[], &[]),
+            Err(DaContainerError::EmptyAllowlist)
+        );
     }
 
     #[test]
     fn rejects_section_outside_container() {
         let data = fixture(0x0766, 0x1000, b"short");
-        assert_eq!(inspect_da_container_bytes(&data, &[0x0766]),
-            Err(DaContainerError::InvalidSection { entry_offset: 0, section_index: 0 }));
+        assert_eq!(
+            inspect_da_container_bytes(&data, &[0x0766]),
+            Err(DaContainerError::InvalidSection {
+                entry_offset: 0,
+                section_index: 0
+            })
+        );
     }
 
     #[test]
     fn rejects_signature_larger_than_section() {
         let mut data = fixture(0x0766, 40, b"payload");
         data[32..36].copy_from_slice(&8u32.to_le_bytes());
-        assert_eq!(inspect_da_container_bytes(&data, &[0x0766]),
-            Err(DaContainerError::InvalidSection { entry_offset: 0, section_index: 0 }));
+        assert_eq!(
+            inspect_da_container_bytes(&data, &[0x0766]),
+            Err(DaContainerError::InvalidSection {
+                entry_offset: 0,
+                section_index: 0
+            })
+        );
     }
 
     #[test]
     fn rejects_zero_or_excessive_section_count() {
         let mut zero = fixture(0x0766, 40, b"payload");
         zero[18..20].copy_from_slice(&0u16.to_le_bytes());
-        assert_eq!(inspect_da_container_bytes(&zero, &[0x0766]),
-            Err(DaContainerError::InvalidSectionCount { offset: 0, count: 0 }));
+        assert_eq!(
+            inspect_da_container_bytes(&zero, &[0x0766]),
+            Err(DaContainerError::InvalidSectionCount {
+                offset: 0,
+                count: 0
+            })
+        );
 
         let mut excessive = fixture(0x0766, 40, b"payload");
         excessive[18..20].copy_from_slice(&11u16.to_le_bytes());
-        assert_eq!(inspect_da_container_bytes(&excessive, &[0x0766]),
-            Err(DaContainerError::InvalidSectionCount { offset: 0, count: 11 }));
+        assert_eq!(
+            inspect_da_container_bytes(&excessive, &[0x0766]),
+            Err(DaContainerError::InvalidSectionCount {
+                offset: 0,
+                count: 11
+            })
+        );
     }
 }
