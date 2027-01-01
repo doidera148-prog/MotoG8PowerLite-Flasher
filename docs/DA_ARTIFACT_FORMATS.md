@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Candidato específico encontrado; binário ainda não obtido nem validado.**
+**Há um candidato DA público fornecido e inspecionado offline; outros candidatos comerciais seguem sem obtenção/verificação. Nenhum DA está validado para uso no XT2055-2.**
 
 O arquivo procurado aparece em listas do Infinity CM2MT2 e em uma coleção de DA MediaTek de terceiros:
 
@@ -175,3 +175,32 @@ As três faixas de payload são contíguas e terminam exatamente no fim do arqui
 - Não há evidência que permita afirmar que este DA é o mesmo arquivo usado em qualquer log comercial de reparo XT2055-2.
 
 **Classificação atual:** candidato DA público para XT2055, estruturalmente inspecionado; compatibilidade XT2055-2, aprovação Motorola, autorização de serviço e aceitação pelo Secure Boot permanecem não verificadas.
+
+
+## 9. Preloader público blackjack_64 — hash e correlação com XT2055-2
+
+Foi localizada uma referência pública para `preloader_blackjack_64.bin` com os seguintes metadados publicados:
+
+- SHA-256: `57606664213ce6111829ee5ffbd9d521ad7a58fc6f260a7593779ac4fc796ad9`
+- Tamanho reportado: 1.712 bytes.
+- Caminho de referência no MTKClient: `mtkclient/Loader/Preloader/preloader_blackjack_64.bin`.
+
+Fontes:
+- Repositório MTKClient: https://github.com/bkerler/mtkclient/blob/main/mtkclient/Loader/Preloader/preloader_blackjack_64.bin
+- Inventário independente de hash: https://tria.ge/250923-s5rf6acn2v/static1
+
+Um registro público de serviço para XT2055-2 identifica o mesmo nome de Preloader, MT6765/HWCODE `0x0766`, product `blackjack_64` e build `QODS30.163-7-32`. O log relata inicialização de DA e leitura de partições em uma ferramenta comercial:
+- https://forum.gsmhosting.com/vbb/f970/post-here-all-successfully-repaired-phones-ultimate-multi-tool-3307413-print/index512.html
+
+Outro registro XT2055-2 relata o mesmo Preloader e build, mas usa ferramenta/fluxo diferente e inclui uma alegação de bypass de autenticação. Essa alegação não é reproduzida nem tratada como procedimento:
+- https://hostingunlock.com/threads/frp-moto-g8-power-lite-xt2055-2-cuenta-google-nueva-seguridad-unlockto.73729/
+
+### Limites da correlação
+
+- O hash publicado identifica uma referência do Preloader, mas o binário não foi obtido neste trabalho nem comparado byte a byte com o Preloader dentro do ZIP `QODS30.163-7-32`.
+- Os logs associam o nome do Preloader ao modelo/build; não publicam o hash do arquivo efetivamente carregado.
+- A presença do Preloader no mesmo diretório de um DA em coleções comerciais não prova que ambos sejam um par validado.
+- Um log de outro XT2055 registra falha ao gravar `preloader_blackjack_64.bin`; isso não deve ser generalizado para XT2055-2, mas é evidência contra qualquer suposição de que o nome do arquivo torne uma gravação segura: https://forum.gsmhosting.com/vbb/f970/motorola-xt2055-1-flash-failed-moto-g8-lite-red-state-3109222/
+- Nenhum Preloader foi executado, enviado ou gravado pelo projeto.
+
+**Classificação:** referência pública de Preloader para `blackjack_64`, com hash publicado e correlação comunitária com XT2055-2 / build `QODS30.163-7-32`; identidade byte a byte com o payload do firmware local e segurança de gravação permanecem não verificadas.
