@@ -25,7 +25,7 @@ async function refreshUsb() {
         const name = [d.manufacturer, d.product].filter(Boolean).join(" ");
         return `<div class="device"><strong>${escapeHtml(name || "Dispositivo USB")}</strong><small>${escapeHtml(d.bus_path)} · VID:PID ${escapeHtml(d.vendor_id)}:${escapeHtml(d.product_id)}</small></div>`;
       }).join("");
-      const mtk = devices.some(d => ["0e8d","22d9"].includes(d.vendor_id));
+      const mtk = devices.some(d => d.vendor_id === "0e8d");
       $("connection-status").innerHTML = mtk ? "<i style='background:#e9bd62'></i><span>Dispositivo MediaTek detectado · modo ainda não confirmado</span>" : "<i></i><span>USB detectado · alvo MTK não confirmado</span>";
     }
     log(`Leitura USB concluída: ${devices.length} dispositivo(s). Nenhuma interface foi aberta.`);
