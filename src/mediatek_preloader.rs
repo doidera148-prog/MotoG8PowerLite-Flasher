@@ -259,32 +259,30 @@ fn read_exact_with_deadline<R: std::io::Read + ?Sized>(
     let mut offset = 0;
 
     while offset < buffer.len() {
+        if Instant::now() >= deadline {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "Preloader response timed out",
+            ));
+        }
+
         match port.read(&mut buffer[offset..]) {
-            Ok(0) => {
-                std::thread::sleep(Duration::from_millis(1));
-                if Instant::now() >= deadline {
-                    return Err(std::io::Error::new(
-                        std::io::ErrorKind::TimedOut,
-                        "Preloader response timed out",
-                    ));
-                }
-            }
+            Ok(0) => std::thread::sleep(Duration::from_millis(1)),
             Ok(count) => offset += count,
             Err(error)
                 if matches!(
                     error.kind(),
                     std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
-                ) =>
-            {
-                if Instant::now() >= deadline {
-                    return Err(std::io::Error::new(
-                        std::io::ErrorKind::TimedOut,
-                        "Preloader response timed out",
-                    ));
-                }
-            }
+                ) => {}
             Err(error) => return Err(error),
         }
+    }
+
+    if Instant::now() > deadline {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "Preloader response timed out",
+        ));
     }
 
     Ok(())
@@ -375,6 +373,37 @@ mod tests {
         .expect("partial reads should be accumulated");
 
         assert_eq!(response, [0x10, 0x20, 0x30, 0x40]);
+    }
+
+    struct DelayedReader {
+        delay: std::time::Duration,
+    }
+
+    impl std::io::Read for DelayedReader {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            std::thread::sleep(self.delay);
+            if buffer.is_empty() {
+                return Ok(0);
+            }
+            buffer[0] = 0x5a;
+            Ok(1)
+        }
+    }
+
+    #[test]
+    fn read_exact_with_deadline_rejects_data_arriving_after_deadline() {
+        let mut reader = DelayedReader {
+            delay: std::time::Duration::from_millis(15),
+        };
+        let mut response = [0_u8; 1];
+        let error = super::read_exact_with_deadline(
+            &mut reader,
+            &mut response,
+            std::time::Duration::from_millis(2),
+        )
+        .expect_err("data arriving after the deadline must be rejected");
+
+        assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
     }
 
     #[test]
