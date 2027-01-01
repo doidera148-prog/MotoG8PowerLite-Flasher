@@ -170,9 +170,20 @@ identifyPreloaderButton.addEventListener("click", async () => {
   target.dataset.state = "idle";
   try {
     const report = await invoke("identify_mediatek_preloader");
+    const statusLabels = {
+      enumeration_failed: "Falha ao enumerar portas seriais USB",
+      no_candidate_ports: "Nenhuma porta candidata 0E8D:2000 encontrada",
+      identified: "Identificação Preloader concluída",
+      port_open_failed: "Porta candidata encontrada, mas não pôde ser aberta",
+      handshake_failed: "Porta aberta, mas sem resposta válida ao handshake",
+      protocol_failed: "Handshake concluído, mas resposta de identificação inválida",
+      mixed_results: "Resultado misto: algumas portas responderam e outras falharam"
+    };
     const lines = [
+      `Resultado: ${statusLabels[report.status] ?? report.status}`,
       `Portas candidatas 0E8D:2000: ${report.candidate_ports}`,
       `Identificações protocolares válidas: ${report.identified_devices.length}`,
+      `Falhas ao abrir porta: ${report.port_open_failures ?? 0} · falhas de handshake: ${report.handshake_failures ?? 0} · falhas de protocolo: ${report.protocol_failures ?? 0}`,
       ...report.identified_devices.flatMap((device) => [
         `HWCODE 0x${device.hw_code.toString(16).padStart(4, "0").toUpperCase()} — ${device.matches_mt6765 ? "compatível com MT6765" : "não corresponde ao MT6765 esperado"}`,
         `HW subcode 0x${device.hw_sub_code.toString(16).padStart(4, "0").toUpperCase()} · HW version 0x${device.hw_version.toString(16).padStart(4, "0").toUpperCase()} · SW version 0x${device.sw_version.toString(16).padStart(4, "0").toUpperCase()}`
@@ -181,7 +192,7 @@ identifyPreloaderButton.addEventListener("click", async () => {
       "Escopo: handshake Preloader, GET_HW_CODE e GET_HW_SW_VER somente. Nenhum MEID/SOC-ID, DA, autenticação, memória ou partição foi acessado."
     ];
     target.textContent = lines.join("\n");
-    target.dataset.state = report.identified_devices.length ? "success" : "warning";
+    target.dataset.state = report.status === "identified" ? "success" : "warning";
   } catch (error) {
     showError(target, String(error));
   } finally {
