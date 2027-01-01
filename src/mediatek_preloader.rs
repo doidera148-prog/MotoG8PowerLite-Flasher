@@ -121,22 +121,13 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         }
     }
 
-    let failure_kinds = usize::from(port_open_failures > 0)
-        + usize::from(handshake_failures > 0)
-        + usize::from(protocol_failures > 0);
-    let status = if candidate_ports == 0 {
-        PreloaderProbeStatus::NoCandidatePorts
-    } else if failure_kinds > 1 || (!identified_devices.is_empty() && failure_kinds > 0) {
-        PreloaderProbeStatus::MixedResults
-    } else if !identified_devices.is_empty() {
-        PreloaderProbeStatus::Identified
-    } else if port_open_failures > 0 {
-        PreloaderProbeStatus::PortOpenFailed
-    } else if handshake_failures > 0 {
-        PreloaderProbeStatus::HandshakeFailed
-    } else {
-        PreloaderProbeStatus::ProtocolFailed
-    };
+    let status = classify_probe_status(
+        candidate_ports,
+        !identified_devices.is_empty(),
+        port_open_failures,
+        handshake_failures,
+        protocol_failures,
+    );
 
     PreloaderProbeReport {
         status,
@@ -146,6 +137,33 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         handshake_failures,
         protocol_failures,
         warnings,
+    }
+}
+
+fn classify_probe_status(
+    candidate_ports: usize,
+    has_identified_device: bool,
+    port_open_failures: usize,
+    handshake_failures: usize,
+    protocol_failures: usize,
+) -> PreloaderProbeStatus {
+    if candidate_ports == 0 {
+        return PreloaderProbeStatus::NoCandidatePorts;
+    }
+
+    let failure_kinds = usize::from(port_open_failures > 0)
+        + usize::from(handshake_failures > 0)
+        + usize::from(protocol_failures > 0);
+    if failure_kinds > 1 || (has_identified_device && failure_kinds > 0) {
+        PreloaderProbeStatus::MixedResults
+    } else if has_identified_device {
+        PreloaderProbeStatus::Identified
+    } else if port_open_failures > 0 {
+        PreloaderProbeStatus::PortOpenFailed
+    } else if handshake_failures > 0 {
+        PreloaderProbeStatus::HandshakeFailed
+    } else {
+        PreloaderProbeStatus::ProtocolFailed
     }
 }
 
@@ -344,9 +362,42 @@ fn read_exact_with_deadline<R: std::io::Read + ?Sized>(
 #[cfg(test)]
 mod tests {
     use super::{
-        is_supported_preloader_serial_id, parse_hw_code_response, parse_hw_sw_version_response,
-        CMD_GET_HW_CODE, EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
+        classify_probe_status, is_supported_preloader_serial_id, parse_hw_code_response,
+        parse_hw_sw_version_response, PreloaderProbeStatus, CMD_GET_HW_CODE,
+        EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
     };
+
+    #[test]
+    fn probe_status_distinguishes_enumeration_outcomes() {
+        assert_eq!(
+            classify_probe_status(0, false, 0, 0, 0),
+            PreloaderProbeStatus::NoCandidatePorts
+        );
+        assert_eq!(
+            classify_probe_status(1, false, 1, 0, 0),
+            PreloaderProbeStatus::PortOpenFailed
+        );
+        assert_eq!(
+            classify_probe_status(1, false, 0, 1, 0),
+            PreloaderProbeStatus::HandshakeFailed
+        );
+        assert_eq!(
+            classify_probe_status(1, false, 0, 0, 1),
+            PreloaderProbeStatus::ProtocolFailed
+        );
+        assert_eq!(
+            classify_probe_status(1, true, 0, 0, 0),
+            PreloaderProbeStatus::Identified
+        );
+        assert_eq!(
+            classify_probe_status(2, true, 1, 0, 0),
+            PreloaderProbeStatus::MixedResults
+        );
+        assert_eq!(
+            classify_probe_status(2, false, 1, 1, 0),
+            PreloaderProbeStatus::MixedResults
+        );
+    }
 
     #[test]
     fn target_preloader_usb_ids_are_scoped_to_mediatek() {
