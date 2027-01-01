@@ -293,6 +293,14 @@ pub struct MediaTekUsbTimeline {
     pub events: Vec<MediaTekUsbHotplugEvent>,
 }
 
+fn is_preloader_after_brom(
+    brom_seen_before_or_now: bool,
+    brom_present_now: bool,
+    preloader_present_now: bool,
+) -> bool {
+    brom_seen_before_or_now && !brom_present_now && preloader_present_now
+}
+
 /// Observe USB enumeration for a bounded window. This only lists descriptors;
 /// it never opens devices, claims interfaces, reads serials, or sends transfers.
 pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeline, String> {
@@ -354,7 +362,9 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
                     preloader_samples += 1;
                     // Keep the BROM observation across empty/intermediate USB samples.
                     // A transient disconnect must not erase an already observed stage.
-                    if preloader_after_brom_ms.is_none() && brom_seen && !brom_present {
+                    if preloader_after_brom_ms.is_none()
+                        && is_preloader_after_brom(brom_seen, brom_present, preloader_present)
+                    {
                         preloader_after_brom_ms = Some(sample_elapsed_ms);
                     }
                 }
@@ -408,6 +418,7 @@ mod tests {
     use super::{
         build_observation, classify_observation_state, classify_stage,
         collect_configuration_interfaces, collect_readable_device_descriptors,
+        is_preloader_after_brom,
         interface_has_bulk_in_out_pair, MediaTekUsbEndpoint, MediaTekUsbInterface,
         MediaTekUsbObservationState, MediaTekUsbSessionState, MediaTekUsbStage,
         UsbDeviceDescriptor,
@@ -454,6 +465,18 @@ mod tests {
             bulk_in,
             interrupt_in,
         ])));
+    }
+
+    #[test]
+    fn preloader_transition_survives_intermediate_empty_usb_samples() {
+        // The first sample observes BROM, a later sample is empty, then Preloader appears.
+        assert!(is_preloader_after_brom(true, false, true));
+        // Preloader before any BROM observation is not a BROM-to-Preloader transition.
+        assert!(!is_preloader_after_brom(false, false, true));
+        // Simultaneous presence is not a completed transition.
+        assert!(!is_preloader_after_brom(true, true, true));
+        // BROM without Preloader is not a transition.
+        assert!(!is_preloader_after_brom(true, false, false));
     }
 
     #[test]
