@@ -254,7 +254,7 @@ pub struct MediaTekUsbTimeline {
 /// Observe USB enumeration for a bounded window. This only lists descriptors;
 /// it never opens devices, claims interfaces, reads serials, or sends transfers.
 pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeline, String> {
-    const SAMPLE_INTERVAL: Duration = Duration::from_millis(80);
+    const SAMPLE_INTERVAL: Duration = Duration::from_millis(20);
     const MAX_WINDOW: Duration = Duration::from_secs(15);
 
     if window < Duration::from_secs(1) || window > MAX_WINDOW {
