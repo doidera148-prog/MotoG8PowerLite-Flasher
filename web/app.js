@@ -72,7 +72,7 @@ function renderMediaTekUsb(report) {
     const identityBoundary = "Identidade do modelo: não verificada. VID/PID e descritores USB não comprovam que o aparelho seja um XT2055-2.";
     const interfaces = device.interfaces.map((item) => {
       const endpoints = (item.endpoints ?? []).map((endpoint) =>
-        `EP 0x${endpoint.address.toString(16).padStart(2, "0")} ${endpoint.direction}/${endpoint.transfer_type} · attrs 0x${endpoint.attributes.toString(16).padStart(2, "0")} · pacote ${endpoint.max_packet_size} B · intervalo ${endpoint.interval}`
+        `EP 0x${endpoint.address.toString(16).padStart(2, "0")} ${endpoint.direction}/${endpoint.transfer_type} · pacote ${endpoint.max_packet_size} B · intervalo ${endpoint.interval}`
       );
       return `IF ${item.interface_number}/${item.alternate_setting} · classe ${item.class_code.toString(16).padStart(2, "0")} · subclasse ${item.subclass_code.toString(16).padStart(2, "0")} · protocolo ${item.protocol_code.toString(16).padStart(2, "0")}${item.has_bulk_in_out_pair ? " · par BULK IN/OUT disponível (candidato a transporte; não testado)" : ""}${endpoints.length ? " · " + endpoints.join(" · ") : ""}`;
     });
