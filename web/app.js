@@ -156,6 +156,33 @@ mediatekUsbWatchButton.addEventListener("click", async () => {
 });
 
 
+const identifyPreloaderButton = document.querySelector("#identify-mediatek-preloader");
+identifyPreloaderButton.addEventListener("click", async () => {
+  const target = mediatekUsbResult;
+  if (!isTauri()) return showError(target, "O handshake Preloader está disponível no aplicativo desktop Tauri.");
+  identifyPreloaderButton.disabled = true;
+  target.textContent = "Procurando porta MediaTek Preloader e executando somente handshake + leitura HWCODE…";
+  target.dataset.state = "idle";
+  try {
+    const report = await invoke("identify_mediatek_preloader");
+    const lines = [
+      `Portas candidatas 0E8D:2000: ${report.candidate_ports}`,
+      `Identificações protocolares válidas: ${report.identified_devices.length}`,
+      ...report.identified_devices.map((device) =>
+        `HWCODE 0x${device.hw_code.toString(16).padStart(4, "0").toUpperCase()} — ${device.matches_mt6765 ? "compatível com MT6765" : "não corresponde ao MT6765 esperado"}`
+      ),
+      ...(report.warnings ?? []).map((warning) => `Aviso: ${warning}`),
+      "Escopo: handshake Preloader e GET_HW_CODE somente. Nenhum MEID/SOC-ID, DA, autenticação, memória ou partição foi acessado."
+    ];
+    target.textContent = lines.join("\\n");
+    target.dataset.state = report.identified_devices.length ? "success" : "warning";
+  } catch (error) {
+    showError(target, String(error));
+  } finally {
+    identifyPreloaderButton.disabled = false;
+  }
+});
+
 const preflightResult = document.querySelector("#preflight-result");
 
 function showError(target, message) {
