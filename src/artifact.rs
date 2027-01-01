@@ -31,10 +31,16 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     let mut file = File::open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a regular file"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "not a regular file",
+        ));
     }
     if metadata.len() > MAX_ARTIFACT_BYTES {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "artifact exceeds inspection size limit"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "artifact exceeds inspection size limit",
+        ));
     }
 
     let mut header = [0_u8; 64];
@@ -45,13 +51,18 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
 
     let mut found = Vec::new();
     let mut carry = Vec::new();
-    let max_marker_len = MARKERS.iter().map(|(marker, _)| marker.len()).max().unwrap_or(1);
+    let max_marker_len = MARKERS
+        .iter()
+        .map(|(marker, _)| marker.len())
+        .max()
+        .unwrap_or(1);
     let mut buffer = [0_u8; 64 * 1024];
     let mut file_size = header_len as u64;
 
     let mut scan = |bytes: &[u8]| {
         for (marker, label) in MARKERS {
-            if !found.contains(label) && bytes.windows(marker.len()).any(|window| window == *marker) {
+            if !found.contains(label) && bytes.windows(marker.len()).any(|window| window == *marker)
+            {
                 found.push(*label);
             }
         }
@@ -87,7 +98,11 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     }
 
     let sha256 = format!("{:x}", hasher.finalize());
-    let header_hex = header.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join(" ");
+    let header_hex = header
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ");
     let detected_format = if header.starts_with(b"MZ") {
         "PE/DOS executable header"
     } else if header.starts_with(b"\x7fELF") {
@@ -103,7 +118,10 @@ pub fn inspect_artifact(path: &Path) -> io::Result<ArtifactReport> {
     };
 
     let has_da_marker = found.iter().any(|marker| {
-        matches!(*marker, "MTK_DOWNLOAD_AGENT" | "MTK_AllInOne_DA" | "DA_PL_NO_CERT" | "MTK_DA_V5" | "XFLASH")
+        matches!(
+            *marker,
+            "MTK_DOWNLOAD_AGENT" | "MTK_AllInOne_DA" | "DA_PL_NO_CERT" | "MTK_DA_V5" | "XFLASH"
+        )
     });
     let has_preloader_marker = found.contains(&"Preloader");
     let classification = if has_da_marker {
@@ -139,7 +157,10 @@ mod tests {
     };
 
     fn temp_file(contents: &[u8]) -> std::path::PathBuf {
-        let unique = SystemTime::now().duration_since(UNIX_EPOCH).expect("clock").as_nanos();
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
         let path = std::env::temp_dir().join(format!("xt2055-artifact-{unique}.bin"));
         fs::write(&path, contents).expect("write fixture");
         path
@@ -153,7 +174,10 @@ mod tests {
         assert_eq!(report.file_size, 11);
         assert_eq!(report.detected_format, "PE/DOS executable header");
         assert_eq!(report.classification, "executable_container");
-        assert_eq!(report.sha256, "28524564edda1b108470ea68cd2b6a5d56fd4f5c401aa1d236c141a7a6d5831d");
+        assert_eq!(
+            report.sha256,
+            "28524564edda1b108470ea68cd2b6a5d56fd4f5c401aa1d236c141a7a6d5831d"
+        );
     }
 
     #[test]
@@ -181,7 +205,10 @@ mod tests {
     #[test]
     fn rejects_files_above_the_inspection_limit() {
         let path = temp_file(&[]);
-        let file = std::fs::OpenOptions::new().write(true).open(&path).expect("open fixture");
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .expect("open fixture");
         file.set_len(128 * 1024 * 1024 + 1).expect("extend fixture");
         let result = inspect_artifact(&path);
         fs::remove_file(path).expect("remove fixture");
