@@ -141,11 +141,11 @@ fn discover_mediatek_usb_devices_with_context<T: UsbContext>(
                                     .map(|endpoint| MediaTekUsbEndpoint {
                                         address: endpoint.address(),
                                         attributes: match endpoint.transfer_type() {
-                                        rusb::TransferType::Control => 0,
-                                        rusb::TransferType::Isochronous => 1,
-                                        rusb::TransferType::Bulk => 2,
-                                        rusb::TransferType::Interrupt => 3,
-                                    },
+                                            rusb::TransferType::Control => 0,
+                                            rusb::TransferType::Isochronous => 1,
+                                            rusb::TransferType::Bulk => 2,
+                                            rusb::TransferType::Interrupt => 3,
+                                        },
                                         max_packet_size: endpoint.max_packet_size(),
                                         interval: endpoint.interval(),
                                     })
