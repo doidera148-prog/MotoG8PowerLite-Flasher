@@ -62,7 +62,7 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
             matches!(
                 &port.port_type,
                 SerialPortType::UsbPort(info)
-                    if info.vid == MEDIATEK_VID && info.pid == PRELOADER_PID
+                    if is_supported_preloader_serial_id(info.vid, info.pid)
             )
         })
         .collect();
@@ -94,6 +94,14 @@ pub fn identify_preloader_devices() -> PreloaderProbeReport {
         identified_devices,
         warnings,
     }
+}
+
+/// Restrict the serial protocol probe to the exact USB ID whose
+/// Preloader serial behavior is covered by the current implementation.
+/// Other MTKClient IDs remain passive USB candidates; some use raw USB
+/// interfaces rather than a serial endpoint and must not be probed here.
+fn is_supported_preloader_serial_id(vendor_id: u16, product_id: u16) -> bool {
+    vendor_id == MEDIATEK_VID && product_id == PRELOADER_PID
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -277,13 +285,23 @@ fn read_exact_with_deadline(
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_hw_sw_version_response, EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
+        is_supported_preloader_serial_id, parse_hw_sw_version_response,
+        EXPECTED_MT6765_HW_CODE, MEDIATEK_VID, PRELOADER_PID,
     };
 
     #[test]
     fn target_preloader_usb_ids_are_scoped_to_mediatek() {
         assert_eq!(MEDIATEK_VID, 0x0e8d);
         assert_eq!(PRELOADER_PID, 0x2000);
+    }
+
+    #[test]
+    fn serial_probe_is_limited_to_the_verified_preloader_usb_id() {
+        assert!(is_supported_preloader_serial_id(0x0e8d, 0x2000));
+        for product_id in [0x0003, 0x2001, 0x201d, 0x20ff, 0x3000, 0x6000] {
+            assert!(!is_supported_preloader_serial_id(0x0e8d, product_id));
+        }
+        assert!(!is_supported_preloader_serial_id(0x1234, 0x2000));
     }
 
     #[test]
