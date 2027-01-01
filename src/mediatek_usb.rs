@@ -176,6 +176,14 @@ fn discover_mediatek_usb_devices_with_context<T: UsbContext>(
     })
 }
 
+fn discovery_has_descriptor_warnings(discovery: &MediaTekUsbDiscovery) -> bool {
+    !discovery.warnings.is_empty()
+        || discovery
+            .devices
+            .iter()
+            .any(|device| !device.descriptor_warnings.is_empty())
+}
+
 fn classify_observation_state(
     device_count: usize,
     warning_count: usize,
@@ -336,7 +344,11 @@ pub fn observe_mediatek_usb_window(window: Duration) -> Result<MediaTekUsbTimeli
         match discover_mediatek_usb_devices_with_context(&context) {
             Ok(discovery) => {
                 samples += 1;
-                if discovery.state == MediaTekUsbObservationState::Inconclusive {
+                if discovery.state == MediaTekUsbObservationState::Inconclusive
+                    || discovery_has_descriptor_warnings(&discovery)
+                {
+                    // A readable MediaTek device does not make a partially failed
+                    // descriptor sample fully conclusive.
                     inconclusive_samples += 1;
                 }
 
@@ -424,6 +436,7 @@ mod tests {
     use super::{
         build_observation, classify_observation_state, classify_stage,
         collect_configuration_interfaces, collect_readable_device_descriptors,
+        discovery_has_descriptor_warnings,
         interface_has_bulk_in_out_pair, is_preloader_after_brom, MediaTekUsbEndpoint,
         MediaTekUsbInterface, MediaTekUsbObservationState, MediaTekUsbSessionState,
         MediaTekUsbStage, UsbDeviceDescriptor,
@@ -511,6 +524,38 @@ mod tests {
         assert!(!is_preloader_after_brom(true, true, true));
         // BROM without Preloader is not a transition.
         assert!(!is_preloader_after_brom(true, false, false));
+    }
+
+    #[test]
+    fn partial_descriptor_failures_mark_timeline_samples_inconclusive() {
+        use super::{discovery_has_descriptor_warnings, MediaTekUsbDiscovery};
+
+        let device = build_observation(
+            0x0e8d,
+            0x2000,
+            Vec::new(),
+            vec!["Não foi possível ler a configuração USB 0.".to_owned()],
+        );
+        let discovery = MediaTekUsbDiscovery {
+            // A device can be observed even when one of its configurations failed.
+            state: MediaTekUsbObservationState::DevicesObserved,
+            devices: vec![device],
+            warnings: Vec::new(),
+        };
+
+        assert!(discovery_has_descriptor_warnings(&discovery));
+
+        let clean_discovery = MediaTekUsbDiscovery {
+            state: MediaTekUsbObservationState::DevicesObserved,
+            devices: vec![build_observation(
+                0x0e8d,
+                0x2000,
+                Vec::new(),
+                Vec::new(),
+            )],
+            warnings: Vec::new(),
+        };
+        assert!(!discovery_has_descriptor_warnings(&clean_discovery));
     }
 
     #[test]
