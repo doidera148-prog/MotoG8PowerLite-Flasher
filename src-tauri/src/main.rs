@@ -1,6 +1,10 @@
 use serde::Serialize;
 use std::path::PathBuf;
-use xt2055_diagnostics::firmware::{inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload};
+use xt2055_diagnostics::firmware::{
+    inspect_xt2055_sparse_entries, inspect_zip_package, verify_zip_payload,
+    FirmwareInspectionError,
+};
+use xt2055_diagnostics::sparse::SparseParseError;
 use xt2055_diagnostics::mediatek_usb::{
     discover_mediatek_usb_devices, MediaTekUsbObservationState, MediaTekUsbStage,
 };
@@ -346,8 +350,18 @@ async fn inspect_sparse_images(path: String) -> Result<Vec<SparseEntrySummary>, 
             return Err("O caminho informado não é um arquivo regular.".to_owned());
         }
 
-        let reports = inspect_xt2055_sparse_entries(&firmware_path)
-            .map_err(|_| "Falha ao analisar as imagens Sparse selecionadas. Verifique o ZIP e a integridade das entradas.".to_owned())?;
+        let reports = inspect_xt2055_sparse_entries(&firmware_path).map_err(|error| {
+            match error {
+                FirmwareInspectionError::SparseParse(SparseParseError::InvalidChecksum) => {
+                    "CRC32 interno Sparse divergente: o conteúdo lógico da imagem não corresponde ao checksum declarado.".to_owned()
+                }
+                FirmwareInspectionError::SparseParse(SparseParseError::Io)
+                | FirmwareInspectionError::SparseEntryReadFailed => {
+                    "Falha ao ler uma imagem Sparse ou validar o CRC da entrada ZIP.".to_owned()
+                }
+                _ => "Falha estrutural ao analisar as imagens Sparse selecionadas. Verifique o ZIP e as entradas.".to_owned(),
+            }
+        })?;
 
         Ok(reports.into_iter().map(|entry| {
             let report = entry.report;
