@@ -9,7 +9,7 @@ use xt2055_diagnostics::firmware::{
 };
 use xt2055_diagnostics::sparse::SparseParseError;
 use xt2055_diagnostics::mediatek_usb::{
-    discover_mediatek_usb_devices, observe_mediatek_usb_window, MediaTekUsbObservationState,
+    discover_mediatek_usb_devices, observe_mediatek_usb_window as observe_usb_window, MediaTekUsbObservationState,
     MediaTekUsbSessionState, MediaTekUsbStage,
 };
 use xt2055_diagnostics::preflight::{evaluate_fastboot_firmware_preflight, evaluate_firmware_preflight, CheckStatus, PreflightDisposition};
@@ -368,7 +368,7 @@ async fn observe_mediatek_usb_window(window_ms: u64) -> Result<MediaTekUsbTimeli
     }
 
     tauri::async_runtime::spawn_blocking(move || {
-        let timeline = observe_mediatek_usb_window(std::time::Duration::from_millis(window_ms))?;
+        let timeline = observe_usb_window(std::time::Duration::from_millis(window_ms))?;
         let format_ids = |ids: Vec<(u16, u16)>| {
             ids.into_iter()
                 .map(|(vendor, product)| format!("{vendor:04X}:{product:04X}"))
